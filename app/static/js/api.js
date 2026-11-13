@@ -280,7 +280,6 @@
       var requester = state.users.find(function (u) { return u.id === me().id; });
       if (state.role !== "buyer" || !owner || owner.id === me().id) return err(400, "Pilih pengguna lain.");
       if (!owner.has_keypair || !requester || !requester.has_keypair) return err(400, "Kedua pengguna harus punya kunci publik.");
-      if (state.accessRequests.some(function (r) { return r.owner.id === owner.id && r.requester.id === me().id && ["menunggu", "disetujui", "terbuka"].includes(r.status); })) return err(400, "Permintaan aktif untuk pengguna ini sudah ada.");
       var person = function (u) { return {id: u.id, username: u.username, fingerprint: u.fingerprint}; };
       var r = {id: "r" + newId().toString(16), requester: person(requester), owner: person(owner), status: "menunggu", note: String(body.note || "").slice(0, 1000), signed: true, key_fingerprint: null, created_at: nowIso(), approved_at: null, opened_at: null};
       state.accessRequests.push(r); accessEvent(r, "Request", "A", "request_access", "Permintaan akses dibuat");
@@ -352,7 +351,10 @@
       if (!body || !body.username || !body.password) return err(400, "Isi username dan password dulu.");
       if (body.password === "salah") return err(401, "Username atau password salah.");
       state.role = /elektra|toko/i.test(body.username) ? "store" : "buyer";
-      if (state.role === "buyer") state.me.buyer.username = body.username;
+      if (state.role === "buyer") {
+        var user = state.users.find(function (u) { return u.username === body.username; });
+        state.me.buyer = {id: user ? user.id : 1, username: body.username, role: "buyer", store_name: null};
+      }
       state.session = "in";
       return ok(me());
     }],

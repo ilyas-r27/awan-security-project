@@ -11,7 +11,7 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:40.821+07:00",
       "phase": "Approve",
       "actor": "B",
       "op": "approve",
@@ -21,7 +21,7 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:41.021+07:00",
       "phase": "Generate K",
       "actor": "server",
       "op": "generate_key",
@@ -34,7 +34,7 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:41.171+07:00",
       "phase": "Generate K",
       "actor": "server",
       "op": "encrypt_data",
@@ -44,7 +44,7 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:41.321+07:00",
       "phase": "Generate K",
       "actor": "server",
       "op": "store_key",
@@ -54,7 +54,7 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:41.521+07:00",
       "phase": "Encrypt",
       "actor": "server",
       "op": "encrypt_key",
@@ -64,7 +64,7 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:41.721+07:00",
       "phase": "Sign",
       "actor": "server",
       "op": "sign",
@@ -74,11 +74,21 @@
       "result": null
     },
     {
-      "at": "2026-11-13T14:05:40.121+07:00",
+      "at": "2026-11-13T14:05:41.871+07:00",
       "phase": "Sign",
       "actor": "server",
       "op": "export_blob",
       "message": "Teks kunci siap dikirim melalui saluran di luar Awan",
+      "detail": {},
+      "duration_ms": null,
+      "result": null
+    },
+    {
+      "at": "2026-11-13T14:05:42.021+07:00",
+      "phase": "Kirim (WA)",
+      "actor": "-",
+      "op": "out_of_band",
+      "message": "Menunggu peminta menempelkan teks kunci",
       "detail": {},
       "duration_ms": null,
       "result": null

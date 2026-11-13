@@ -510,3 +510,5 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
   .access-tabs .btn{padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce){.spin,.access-state.is-running,.skeleton{animation:none!important}}
+.access-dialog .spin{animation:spin .8s linear infinite}
+@media(prefers-reduced-motion:reduce){.access-dialog .spin{animation:none}}

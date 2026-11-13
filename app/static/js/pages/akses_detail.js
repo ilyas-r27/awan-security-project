@@ -13,7 +13,7 @@
   }
   App.page("buyer", async function (me) {
     var root = $("#access-detail"), id = root.dataset.requestId, base = "/access-requests/" + encodeURIComponent(id);
-    var request = await api.get(base), events = [], tab = "summary", timer = null, disposed = false, pollBusy = false, viewing = 0;
+    var request = await api.get(base), events = [], tab = "summary", timer = null, disposed = false, pollBusy = null, viewing = 0;
     var objectUrls = [], scenarioName = new URLSearchParams(location.search).get("scenario"), simulation = api.mock && !!scenarioName;
     var player = null;
     function clearViewer() { viewing++; objectUrls.forEach(function (url) { URL.revokeObjectURL(url); }); objectUrls = []; $("#shared-viewer").replaceChildren(); }
@@ -117,15 +117,19 @@
       if (name === "data") await viewer();
     }
     async function refresh() {
-      if (disposed || pollBusy) return;
-      pollBusy = true;
+      if (disposed) return;
+      // Aksi harus menunggu pembacaan yang sedang berjalan, lalu mengambil status terbaru.
+      if (pollBusy) { await pollBusy; return refresh(); }
+      pollBusy = updateRequest();
+      try { await pollBusy; } finally { pollBusy = null; }
+    }
+    async function updateRequest() {
       try {
         var previous = request.status; request = await api.get(base);
         if (disposed) return;
         if (previous !== request.status) { renderSummary(); if (tab === "data" && request.status !== "terbuka") await selectTab("summary"); }
         if (!simulation) { var result = await api.get(base + "/events"); if (!disposed) renderLog(result.items); }
       } catch (err) { if (err.status !== 401) App.toast(err.detail || "Tidak bisa memperbarui aktivitas.", "error"); }
-      finally { pollBusy = false; }
     }
     function poll() {
       clearTimeout(timer);

@@ -1,0 +1,16 @@
+{% extends "layouts/buyer.html" %}
+{% from "components/skeleton.html" import skeleton %}
+{% block title %}Akses data{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 class="page-title">Akses data</h1><p class="desc">Minta dan bagikan profil, KTP, serta dokumen dengan kunci pribadi.</p></div><i data-lucide="key-round"></i></div>
+<div class="notice access-notice"><i data-lucide="shield-check"></i><span>Pemilik menyetujui permintaan, lalu mengirim teks kunci melalui WhatsApp atau email. Hanya penerima yang bisa membukanya.</span></div>
+<div class="access-tabs" role="tablist" aria-label="Permintaan akses">
+<button class="btn is-active" id="tab-incoming" role="tab" aria-selected="true" aria-controls="access-list" data-box="incoming">Masuk</button>
+<button class="btn" id="tab-outgoing" role="tab" aria-selected="false" aria-controls="access-list" tabindex="-1" data-box="outgoing">Keluar</button>
+<button class="btn" id="tab-search" role="tab" aria-selected="false" aria-controls="access-list" tabindex="-1" data-box="search">Cari pengguna</button>
+</div>
+<form id="user-search" class="access-search" hidden><label for="search-q">Cari username</label><div class="row"><input class="input" id="search-q" type="search" placeholder="Contoh: yae" maxlength="32"><button class="btn btn-primary btn-lg">Cari</button></div></form>
+<div class="form-alert" id="access-error" role="alert" hidden></div>
+<section class="panel" id="access-list" role="tabpanel" aria-labelledby="tab-incoming" aria-live="polite">{{ skeleton("table", n=3) }}</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/access-ui.js" defer></script><script src="/static/js/pages/akses.js" defer></script>{% endblock %}

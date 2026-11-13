@@ -3,13 +3,14 @@
   ("brankas", "/brankas", "vault", "Brankas"),
   ("unboxing", "/unboxing/baru", "package-plus", "Simpan unboxing"),
   ("profil", "/profil", "id-card", "Profil & KTP"),
+  ("akses", "/akses", "key-round", "Akses data"),
   ("statistik", "/statistik", "chart-column", "Statistik"),
 ] %}
 {% macro nav_rail(active=None) -%}
 <nav class="rail" aria-label="Navigasi utama">
   {%- for key, href, icon, label in RAIL %}
   {% if loop.index == 4 %}<span class="rail-sep" aria-hidden="true"></span>{% endif %}
-  <a class="rail-item{% if key == active %} is-active{% endif %}" href="{{ href }}" data-tip="{{ label }}" aria-label="{{ label }}"{% if key == active %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i></a>
+  <a class="rail-item{% if key == active %} is-active{% endif %}" href="{{ href }}" data-tip="{{ label }}" aria-label="{{ label }}"{% if key == active %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i>{% if key == "akses" %}<span class="rail-count" data-access-count hidden></span>{% endif %}</a>
   {%- endfor %}
 </nav>
 {%- endmacro %}

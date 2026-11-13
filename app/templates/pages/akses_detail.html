@@ -1,0 +1,26 @@
+{% extends "layouts/buyer.html" %}
+{% from "components/skeleton.html" import skeleton %}
+{% block title %}Detail akses{% endblock %}
+{% block content %}
+<div id="access-detail" data-request-id="{{ request_id }}" data-view="{{ 'data' if data_view else 'summary' }}">
+<a class="back-link" href="/akses"><i data-lucide="arrow-left"></i>Kembali ke permintaan</a>
+<div class="page-head access-heading"><div class="row"><span id="access-state" class="access-state" aria-hidden="true"></span><h1 class="page-title">Request #{{ request_id }}</h1></div><span id="access-total" class="mono muted">0 ms</span></div>
+<p id="access-state-text" role="status" class="desc"></p>
+<div class="access-tabs" role="tablist" aria-label="Detail permintaan">
+<button class="btn is-active" id="tab-summary" role="tab" data-tab="summary" aria-selected="true" aria-controls="summary">Ringkasan</button>
+<button class="btn" id="tab-log" role="tab" data-tab="log" tabindex="-1" aria-selected="false" aria-controls="log-panel">Log</button>
+<button class="btn" id="tab-data" role="tab" data-tab="data" tabindex="-1" aria-selected="false" aria-controls="shared-viewer" disabled>Data bersama</button>
+</div>
+<section id="summary" role="tabpanel" aria-labelledby="tab-summary" class="panel"><div class="panel-body">{{ skeleton("text") }}</div></section>
+<section id="log-panel" role="tabpanel" aria-labelledby="tab-log" hidden>
+<div class="panel"><header class="panel-header"><h3><i data-lucide="key-round"></i>Detail kunci</h3><span class="desc">Hanya fingerprint yang ditampilkan</span></header><div class="panel-body" id="key-details">{{ skeleton("text") }}</div></div>
+<div class="scenario-controls" id="scenario-controls" hidden><label for="scenario">Skenario</label><select class="select" id="scenario"><option value="happy-path">Normal: berhasil</option><option value="tampered">Teks diubah di jalan</option><option value="forged">Dipalsukan pihak lain</option><option value="wrong-key">Teks untuk akun lain</option><option value="unsigned-happy">Berhasil tanpa tanda tangan</option></select><label class="row"><input type="checkbox" id="scenario-fast">Cepat (×4)</label><button class="btn btn-primary" id="scenario-play">Jalankan</button><button class="btn" id="scenario-reset">Ulangi</button><span class="desc">Simulasi terpisah dari akses sebenarnya.</span></div>
+<div class="phases-scroll" tabindex="0" aria-label="Kemajuan sembilan fase"><div class="access-phases" id="access-phases"></div></div>
+<div class="log-tools"><button class="btn" id="log-download"><i data-lucide="download"></i>Unduh log</button><button class="btn" id="log-copy"><i data-lucide="copy"></i>Salin log</button></div>
+<div class="access-log" id="access-log" aria-live="polite" aria-relevant="additions text"></div>
+<div id="manual-step" class="manual-step" hidden><h3>Langkah manual</h3><p class="desc">Di alur asli, pemilik mengirim teks ini lewat WhatsApp atau email. Teks contoh sudah disiapkan sesuai skenario.</p><label for="scenario-blob">Teks kunci contoh</label><textarea class="textarea mono" id="scenario-blob" rows="3" spellcheck="false" autocomplete="off"></textarea><button class="btn btn-primary btn-lg" id="scenario-redeem">Buka akses</button><p id="scenario-error" role="status"></p></div>
+</section>
+<section id="shared-viewer" role="tabpanel" aria-labelledby="tab-data" hidden></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/access-ui.js" defer></script><script src="/static/js/scenario-player.js" defer></script><script src="/static/js/pages/akses_detail.js" defer></script>{% endblock %}

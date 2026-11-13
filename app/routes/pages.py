@@ -71,3 +71,18 @@ def toko_klaim(request: Request, claim_id: int):
 @router.get("/tidak-ditemukan")
 def tidak_ditemukan(request: Request):
     return templates.TemplateResponse(request, "pages/not_found.html", status_code=404)
+
+
+@router.get("/akses")
+def akses(request: Request):
+    return render(request, "akses", active="akses")
+
+
+@router.get("/akses/{request_id}")
+def akses_detail(request: Request, request_id: str):
+    return render(request, "akses_detail", active="akses", request_id=request_id, data_view=False)
+
+
+@router.get("/akses/{request_id}/data")
+def akses_data(request: Request, request_id: str):
+    return render(request, "akses_detail", active="akses", request_id=request_id, data_view=True)

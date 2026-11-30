@@ -10,8 +10,9 @@ from app.crypto.keys import derive_user_keys
 from app.db import get_db
 from app.deps import get_current_user, require_buyer
 from app.models import User
-from app.schemas import Algorithm, Category, FileList, FileOut
+from app.schemas import Algorithm, Category, FileList, FileOut, SignatureOut
 from app.services import files as service
+from app.services import signatures
 from app.services.files import MAX_UPLOAD, MB, UploadError
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -99,6 +100,24 @@ def download_file(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.post("/{file_id}/sign", response_model=SignatureOut,
+             summary="Tandatangani PDF dengan private key pemilik (Assignment 3)")
+def sign_file(file_id: int, user: User = Depends(require_buyer), db: Session = Depends(get_db)):
+    try:
+        return signatures.sign_file(db, user, file_id)
+    except signatures.SignatureError as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+
+
+@router.get("/{file_id}/signature", response_model=SignatureOut,
+            summary="Verifikasi tanda tangan digital PDF (pemilik atau toko lewat klaim)")
+def file_signature(file_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        return signatures.file_signature(db, user, file_id)
+    except signatures.SignatureError as exc:
+        raise HTTPException(exc.status, exc.detail) from None
 
 
 @router.delete("/{file_id}", status_code=status.HTTP_204_NO_CONTENT)

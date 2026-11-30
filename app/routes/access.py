@@ -10,7 +10,7 @@ from app.models import User
 from app.routes.files import _content_disposition
 from app.schemas import (
     AccessApprove, AccessApproved, AccessCodeOut, AccessDataOut, AccessRedeem, AccessRequestCreate,
-    AccessRequestList, AccessRequestOut, Algorithm,
+    AccessRequestList, AccessRequestOut, Algorithm, SignatureOut,
 )
 from app.services import access as service
 from app.services.access import AccessError
@@ -83,3 +83,10 @@ def download(request_id: int, file_id: int, alg: Algorithm = "aes",
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@router.get("/{request_id}/files/{file_id}/signature", response_model=SignatureOut,
+            summary="Verifikasi tanda tangan digital PDF milik pemilik data (Assignment 3)")
+def shared_signature(request_id: int, file_id: int, user: User = Depends(require_buyer),
+                     db: Session = Depends(get_db)):
+    return _run(service.shared_file_signature, db, user, request_id, file_id)

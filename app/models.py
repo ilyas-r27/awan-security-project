@@ -201,6 +201,18 @@ class UserKeypair(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class UserCertificate(Base):
+    """Sertifikat X.509 self-signed untuk public key RSA user (Assignment 3). Data publik, tidak dienkripsi."""
+
+    __tablename__ = "user_certificates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    key_fingerprint: Mapped[str] = mapped_column(String(95), unique=True, index=True)
+    cert_der: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AccessRequest(Base):
     """Permintaan melihat data pribadi pembeli lain (Assignment 2).
 

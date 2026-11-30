@@ -2,6 +2,9 @@
 
 Upload dibaca langsung dari body request (bukan UploadFile, yang menyimpan plaintext ke file temporary).
 Tiap potongan dienkripsi ke tiga file ciphertext sekaligus; plaintext tidak pernah menyentuh disk.
+
+Pengecualian (Assignment 3): PDF ditampung utuh di memori (maks. 20 MB) supaya bisa ditandatangani
+dengan private key pemilik sebelum dienkripsi.
 """
 
 import logging
@@ -144,6 +147,7 @@ class _StoredFile:
     package_id: int | None
     file_keys: dict[Algorithm, bytes]
     writers: list[_Writer] = field(default_factory=list)
+    signed: bool = False
 
 
 class EncryptedUpload:
@@ -159,6 +163,7 @@ class EncryptedUpload:
         self._part_is_file = False
         self._field_buf = b""
         self._pending = b""
+        self._pdf: bytearray | None = None  # PDF ditampung utuh untuk ditandatangani
         self._head = b""
         self._magic_checked = False
         self._file_done = False
@@ -238,6 +243,9 @@ class EncryptedUpload:
             self._head += piece[: 16 - len(self._head)]
             if len(self._head) >= 16:
                 self._check_magic()
+        if self._pdf is not None:
+            self._pdf += piece
+            return
         self._pending += piece
         if len(self._pending) >= CHUNK:
             cut = len(self._pending) - len(self._pending) % CHUNK
@@ -250,6 +258,8 @@ class EncryptedUpload:
             return
         if self.stored.size and not self._magic_checked:
             self._check_magic()
+        if self._pdf is not None:
+            self._finish_pdf()
         if self._pending:
             self._encrypt(self._pending)
             self._pending = b""
@@ -286,6 +296,8 @@ class EncryptedUpload:
             raise UploadError(400, format_hint(category))
 
         self.stored = _StoredFile(name, category, ext, canonical, 0, package_id, new_file_keys())
+        if ext == "pdf":
+            self._pdf = bytearray()
         base = uuid.uuid4().hex
         folder = storage_root() / base[:2]
         folder.mkdir(parents=True, exist_ok=True)
@@ -316,6 +328,19 @@ class EncryptedUpload:
         if not _magic_ok(self.stored.ext, self._head):
             raise UploadError(400, f"Isi file tidak sesuai format .{self.stored.ext}. {format_hint(self.stored.category)}")
 
+    def _finish_pdf(self) -> None:
+        from app.services.signatures import sign_for_upload
+
+        data = bytes(self._pdf)
+        self._pdf = None
+        signed = sign_for_upload(self.db, self.user, data)
+        if signed is not None:
+            data = signed
+            self.stored.size = len(data)
+            self.stored.signed = True
+        for i in range(0, len(data), CHUNK):
+            self._encrypt(data[i : i + CHUNK])
+
     def _encrypt(self, data: bytes) -> None:
         for w in self.stored.writers:
             start = time.perf_counter()
@@ -344,7 +369,8 @@ def save_upload(db: Session, user: User, stored: _StoredFile) -> File:
 
     share_new_file_with_open_claims(db, f, user)
     db.commit()
-    log.info("upload file_id=%s user_id=%s category=%s size=%d", f.id, user.id, f.category, f.size_bytes)
+    log.info("upload file_id=%s user_id=%s category=%s size=%d signed=%s",
+             f.id, user.id, f.category, f.size_bytes, stored.signed)
     return f
 
 
@@ -426,6 +452,68 @@ def _decrypt_stream(
     if tail:
         yield tail
     _log_decrypt(file_id, user_id, alg, round(seconds * 1000, 3), size)
+
+
+def read_plain(f: File, alg: Algorithm, file_key: bytes) -> bytes:
+    """Isi asli file utuh di memori (untuk tanda tangan/verifikasi PDF). Tidak dicatat di decrypt_logs."""
+    ct = next((c for c in f.ciphertexts if c.algorithm == alg), None)
+    if ct is None:
+        raise FileNotFoundError(f.id)
+    path = _abs(ct.storage_path)
+    dec = StreamDecryptor(alg, file_key, ct.iv)
+    parts = []
+    with open(path, "rb") as fh:
+        while chunk := fh.read(CHUNK):
+            parts.append(dec.update(chunk))
+    parts.append(dec.finalize())
+    return b"".join(parts)
+
+
+def owner_file_keys(f: File, owner: User) -> dict[Algorithm, bytes]:
+    aes_key = derive_user_keys(owner.key_salt)["aes"]
+    return {k.algorithm: unwrap_key(aes_key, k.wrap_nonce, k.wrapped_key, k.wrap_tag)
+            for k in f.keys if k.user_id == owner.id}
+
+
+def replace_content(db: Session, f: File, owner: User, data: bytes) -> None:
+    """Ganti isi file (mis. PDF yang baru ditandatangani). Kunci file tetap sama (jadi bungkus untuk toko
+    dan peminta tetap berlaku), tapi IV/nonce baru dan file ciphertext baru. File lama dihapus setelah commit."""
+    keys = owner_file_keys(f, owner)
+    base = uuid.uuid4().hex
+    folder = storage_root() / base[:2]
+    folder.mkdir(parents=True, exist_ok=True)
+    new_paths: list[Path] = []
+    old_paths = [_abs(c.storage_path) for c in f.ciphertexts]
+    try:
+        for c in f.ciphertexts:
+            rel = f"{base[:2]}/{base}-{c.algorithm}.bin"
+            path = folder / f"{base}-{c.algorithm}.bin"
+            new_paths.append(path)
+            enc = StreamEncryptor(c.algorithm, keys[c.algorithm])
+            seconds = 0.0
+            with open(path, "xb") as fh:
+                for i in range(0, len(data), CHUNK):
+                    start = time.perf_counter()
+                    out = enc.update(data[i : i + CHUNK])
+                    seconds += time.perf_counter() - start
+                    fh.write(out)
+                start = time.perf_counter()
+                tail = enc.finalize()
+                seconds += time.perf_counter() - start
+                fh.write(tail)
+            c.iv, c.storage_path, c.enc_time_ms = enc.iv, rel, round(seconds * 1000, 3)
+        f.size_bytes = len(data)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        for p in new_paths:
+            p.unlink(missing_ok=True)
+        raise
+    for p in old_paths:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            log.warning("gagal hapus ciphertext lama file_id=%s", f.id)
 
 
 def _log_decrypt(file_id: int, user_id: int, alg: Algorithm, ms: float, size: int) -> None:

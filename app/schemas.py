@@ -352,3 +352,38 @@ class AccessDataOut(BaseModel):
     expires_at: str | None
     profile: ProfileDataOut | None
     files: list[ClaimFile]
+
+
+# --- Assignment 3: tanda tangan digital PDF ---
+
+class SignatureSigner(BaseModel):
+    user_id: int | None
+    username: str | None
+    common_name: str | None
+
+
+class SignatureItem(BaseModel):
+    signer: SignatureSigner
+    signed_at: str | None
+    intact: bool
+    trusted: bool
+    covers_whole_file: bool
+    certificate_fingerprint: str
+
+
+class SignatureOut(BaseModel):
+    file_id: int | None
+    signed: bool
+    valid: bool
+    algorithm: str
+    message: str
+    signer: SignatureSigner | None
+    signed_at: str | None
+    signatures: list[SignatureItem]
+
+
+class CertificateOut(BaseModel):
+    username: str
+    certificate_pem: str
+    fingerprint: str
+    algorithm: str

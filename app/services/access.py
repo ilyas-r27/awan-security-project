@@ -193,7 +193,7 @@ def view_data(db: Session, requester: User, request_id: int) -> dict:
     }
 
 
-def open_shared_download(db: Session, requester: User, request_id: int, file_id: int, alg: Algorithm) -> Download:
+def _shared_file(db: Session, requester: User, request_id: int, file_id: int, alg: Algorithm):
     req = _get(db, request_id, requester, "requester")
     share_key = _share_key_for_requester(db, req, requester)
     afk = db.scalar(select(AccessFileKey).where(
@@ -210,9 +210,25 @@ def open_shared_download(db: Session, requester: User, request_id: int, file_id:
     if meta is None:
         raise AccessError(404, "File tidak ditemukan")
     file_key = unwrap_key(share_key, afk.wrap_nonce, afk.wrapped_key, afk.wrap_tag)
+    return req, f, ct, path, meta, file_key
+
+
+def open_shared_download(db: Session, requester: User, request_id: int, file_id: int, alg: Algorithm) -> Download:
+    req, f, ct, path, meta, file_key = _shared_file(db, requester, request_id, file_id, alg)
     log.info("unduh file bersama request_id=%s file_id=%s alg=%s", req.id, file_id, alg)
     chunks = _decrypt_stream(path, alg, file_key, ct.iv, f.id, requester.id, f.size_bytes)
     return Download(meta["name"], f.mime_type, f.size_bytes, chunks)
+
+
+def shared_file_signature(db: Session, requester: User, request_id: int, file_id: int) -> dict:
+    """Assignment 3: peminta memverifikasi tanda tangan PDF milik pemilik data."""
+    from app.services.signatures import SignatureError, verify_shared
+
+    _req, f, _ct, _path, _meta, file_key = _shared_file(db, requester, request_id, file_id, "aes")
+    try:
+        return verify_shared(db, f, file_key)
+    except SignatureError as exc:
+        raise AccessError(exc.status, exc.detail) from None
 
 
 # --- Pemilik ---

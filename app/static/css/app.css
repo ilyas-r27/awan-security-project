@@ -429,13 +429,10 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 .access-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:4px;background:var(--surface-hover);border:1px solid var(--border);border-radius:var(--radius-md);width:fit-content;max-width:100%;margin:16px 0}
 .access-tabs .btn{background:transparent;border-color:transparent;color:var(--muted)}
 .access-tabs .btn.is-active{background:var(--surface);border-color:var(--border);color:var(--ink)}
-.access-search{max-width:480px;margin:0 0 16px}
-.access-search label,.redeem-form label,.manual-step label,.access-dialog form>label,.access-dialog .dialog-body>label{display:block;margin:12px 0 6px}
+.redeem-form label,.manual-step label,.access-dialog form>label,.access-dialog .dialog-body>label{display:block;margin:12px 0 6px}
 .access-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .access-table td{vertical-align:top}
 .access-table td:nth-child(2){max-width:260px;overflow-wrap:anywhere}
-.access-user{display:flex;gap:16px;align-items:center;padding:16px;border-bottom:1px solid var(--border)}
-.access-user:last-child{border-bottom:0}
 .fingerprint{color:var(--brand-600);overflow-wrap:anywhere}
 .badge-menunggu{color:var(--warn);background:var(--warn-soft)}
 .badge-disetujui{color:var(--brand-600);background:var(--brand-50)}
@@ -448,7 +445,6 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 .access-kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px 20px;margin:0}
 .access-kv dt{font-size:12px;color:var(--muted)}
 .access-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
-.access-note{white-space:pre-wrap}
 #summary .access-kv{margin:24px 0}
 .redeem-form{border-top:1px solid var(--border);margin-top:24px;padding-top:16px}
 .redeem-form .btn[type=submit]{margin-top:12px}
@@ -480,7 +476,6 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 .manual-step h3{margin:0 0 8px}
 .manual-step .btn{margin-top:12px}
 .access-viewer-panel{margin-top:20px}
-#shared-files video{width:100%;max-height:380px;background:var(--ink)}
 @media(max-width:700px){
   .access-table,.access-table tbody,.access-table tr,.access-table td{display:block;width:100%}
   .access-table thead{display:none}
@@ -495,7 +490,6 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
   .log-time{grid-column:1;grid-row:auto}
   .log-message{grid-column:2;grid-row:span 2}
   .manual-step{margin-left:0}
-  .access-user{align-items:flex-start;flex-direction:column}
   .access-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}
   .access-viewer-panel .panel-header{flex-wrap:wrap;gap:12px}
   .access-viewer-panel .form-row{grid-template-columns:1fr;gap:8px}
@@ -516,3 +510,5 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 .access-scope{border:1px solid var(--border);border-radius:var(--radius-md);margin:16px 0;padding:8px 12px}
 .access-scope .access-check{margin:8px 0}
 .access-scope legend{padding:0 4px;color:var(--muted)}
+
+.log-limit{margin-top:12px}

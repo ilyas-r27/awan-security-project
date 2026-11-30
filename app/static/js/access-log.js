@@ -49,7 +49,7 @@
       var invalid = latest && latest.result === "invalid", skipped = failure && !rows.length;
       var cls = skipped ? "is-skipped" : invalid ? "is-failed" : waiting && phase === "Kirim (WA)" ? "is-waiting" : rows.length ? running && index === lastPhase ? "is-running" : "is-done" : "";
       var ms = rows.reduce(function (sum,e) { return sum + (e.duration_ms || 0); },0);
-      return '<div class="access-phase ' + cls + '"><span class="phase-label">' + E(phase) + '</span><div class="phase-bar"><span>' + (skipped ? "Dilewati" : invalid ? "Gagal" : waiting && phase === "Kirim (WA)" ? "Menunggu" : rows.length ? simulation ? E(duration(ms)) : "Tercatat" : "–") + '</span><span aria-hidden="true">' + (invalid ? "✗" : cls === "is-done" ? "✓" : cls === "is-running" ? "◌" : "") + '</span></div><span class="phase-time">' + (first ? E(clock(first.at)) : "–") + '</span></div>';
+      return '<div class="access-phase ' + cls + '"><span class="phase-label">' + E(phase) + '</span><div class="phase-bar"><span>' + (skipped ? "Dilewati" : invalid ? "Gagal" : waiting && phase === "Kirim (WA)" ? "Menunggu" : rows.length ? simulation ? E(duration(ms)) : "Dari status" : "–") + '</span><span aria-hidden="true">' + (invalid ? "✗" : cls === "is-done" ? "✓" : cls === "is-running" ? "◌" : "") + '</span></div><span class="phase-time">' + (first ? E(clock(first.at)) : "–") + '</span></div>';
     }).join("");
     q("[data-log-lines]").innerHTML = events.length ? events.map(function (e) {
       var success = ["match","ok"].includes(e.result);

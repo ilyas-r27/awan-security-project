@@ -82,71 +82,92 @@ Daftar kebutuhan FE yang lebih rinci ada di [`FE-NEEDS.md`](FE-NEEDS.md).
 
 - Struktur mengikuti dashboard Supabase di Figma (Project home untuk Brankas, Organization Settings untuk form, Organizations untuk kartu klaim), dengan tema terang dan token warna langit dari `app.css`.
 - Warna grafik mengikuti brief: AES `--brand-600`, RC4 `--brand-400`, DES `--brand-200`. `--brand-200` kontrasnya rendah terhadap latar putih (1,8:1), jadi batang diberi border tipis, nilai ditulis langsung di atas batang, dan ada tabel angka di bawah grafik.
-- Tampilan mobile dan dark mode di luar scope.
+- Assignment 1 awal mengecualikan mobile. Halaman Assignment 2 mendukung lebar 375 px; dark mode tetap di luar scope.
 
-## Assignment 2 · akses data dan simulasi
+## Assignment 2 · integrasi backend asli (30 November 2026)
 
-Implementasi dikerjakan di `fe/assignment-2`, dari `origin/main` terbaru saat mulai (`8bfdb0b`). Perubahan hanya pada template, aset frontend, route render halaman, dan dokumen FE. Tidak mengubah API backend, model, service, kriptografi, atau test backend. Tidak dipush.
+Frontend sekarang mengikuti **[docs/api-contract.md](api-contract.md#assignment-2-permintaan-akses-data-access-requests)** dan schema `Access*` backend yang sudah ada di main. Usulan FE lama sudah diganti. Implementasi ini hanya mengubah aset/template frontend, route render `pages.py`, dan dokumen FE. Backend, script seed, dan test backend tidak diubah. Semua commit lokal memakai konfigurasi author git yang ada, tanpa trailer atribusi; tidak dipush.
 
-### Membuka demo
+### Menjalankan aplikasi dan demo nyata
 
-Jalankan aplikasi dengan konfigurasi `.env` backend yang biasa, lalu:
+Gunakan konfigurasi `.env` backend yang biasa, lalu:
 
 ```sh
+python scripts/seed.py --password demo12345
+python scripts/seed_akses.py --password demo12345
 uvicorn app.main:app --reload
 ```
 
+Buka `/masuk?mock=0` sekali untuk membersihkan pilihan mock yang mungkin tersimpan dari demo sebelumnya. Setelah itu navigasi tanpa parameter mock memakai API nyata. Masuk sebagai `budi`, `citra`, atau `dzaky` dengan password demo. Akun yang sudah ada tidak diubah password-nya oleh seed.
+
+- **budi**: Keluar → permintaan ke dzaky berlabel Menunggu kode. Tempel kode dari output `seed_akses.py`, atau dari dialog Salin ulang kode milik dzaky. Spasi/baris baru diterima server. Sukses menghasilkan label Terbuka; status API tetap `disetujui`, dengan `redeemed:true`.
+- **citra**: Keluar → permintaan Kedaluwarsa, tanpa tombol tempel atau lihat data.
+- **dzaky**: Masuk → Setujui/Tolak untuk permintaan menunggu; Salin ulang kode/Cabut untuk akses `disetujui`, baik sebelum maupun sesudah penebusan. Setujui menampilkan cakupan dan pilihan 1, 3, 7, 14, atau 30 hari (default 7).
+- **Minta akses**: masukkan username pembeli dan centang minimal satu dari Profil, Foto KTP, Dokumen. Tidak ada pencarian pengguna, catatan, atau syarat keypair di UI; backend membuat keypair peminta otomatis.
+- **Viewer**: banner pemilik dan masa berlaku, profil baca saja bila disertakan, KTP dengan pratinjau/unduh, dokumen dengan unduh. Algoritma AES/RC4/DES hanya diterapkan pada endpoint file. Snapshot profil/daftar file dimuat dari `/data` tanpa parameter algoritma. Video tidak termasuk.
+
+Jangan menghapus database/storage kerja yang berisi data penting untuk mengulang demo. Verifikasi sesi ini menggunakan database dan direktori storage baru di `/tmp`, konfigurasi rahasia sementara, serta kedua script seed asli. Tidak menyentuh `awan.db` atau `storage/` yang sudah ada di workspace.
+
+### Mock dan player
+
+Mock tetap opsional melalui `?mock=1`. Fixture memakai ID integer serta bentuk permintaan/respons/pesan error yang sama dengan backend. Seed mengikuti `seed_akses.py`: budi → dzaky disetujui tetapi belum ditempel, citra → dzaky kedaluwarsa, ditambah ari → dzaky menunggu dan bisma → dzaky ditolak. Waktu seed disesuaikan relatif terhadap awal sesi mock supaya demonstrasi aktif tetap dapat dipakai setelah tanggal fixture berlalu.
+
 | Tujuan | URL |
 | --- | --- |
-| Permintaan sebagai A | `/akses?mock=1&as=dzaky` |
-| Permintaan sebagai B | `/akses?mock=1&as=yae` |
-| Akun pembeli lainnya | `/akses?mock=1&as=bisma` atau `&as=ari` |
-| Log normal | `/akses/a3f9c2?mock=1&as=dzaky&scenario=happy-path` |
-| Teks diubah | `/akses/a3f9c2?mock=1&as=dzaky&scenario=tampered` |
-| Tanda tangan palsu | `/akses/a3f9c2?mock=1&as=dzaky&scenario=forged` |
-| Kunci untuk akun lain | `/akses/a3f9c2?mock=1&as=dzaky&scenario=wrong-key` |
-| Tanpa tanda tangan | `/akses/a3f9c2?mock=1&as=dzaky&scenario=unsigned-happy` |
-| Viewer contoh yang sudah terbuka | `/akses/d9f103/data?mock=1&as=dzaky` |
-| Akun toko | `/toko?mock=1&role=store` |
-| Sambung ke backend | `/akses?mock=0` |
+| Pemilik mock | `/akses?mock=1&as=dzaky` |
+| Peminta mock | `/akses?mock=1&as=budi` |
+| Kedaluwarsa mock | `/akses?mock=1&as=citra` |
+| Pembeli mock lain | `/akses?mock=1&as=ari` atau `&as=bisma` |
+| Normal | `/akses/1?mock=1&as=budi&scenario=happy-path` |
+| Kode salah | `/akses/1?mock=1&as=budi&scenario=wrong-code` |
+| Dicabut setelah terbuka | `/akses/1?mock=1&as=budi&scenario=revoked` |
+| Kedaluwarsa | `/akses/1?mock=1&as=budi&scenario=expired` |
+| Toko mock | `/toko?mock=1&role=store` |
 
-Pergantian `as` dan perubahan permintaan disimpan dalam `sessionStorage` tab yang sama. Untuk demo A → B → A, gunakan **tab yang sama**: buat permintaan, pindah ke `as=yae`, setujui, salin blob, lalu pindah ke `as=dzaky` dan tempel di detail permintaan tersebut. Tab browser terpisah punya sesi mock masing-masing. `role=buyer` hanya mengganti peran; gunakan `as=dzaky` untuk memilih identitas A secara eksplisit.
+Pergantian `as` dan perubahan permintaan mock berlaku pada tab yang sama. Untuk A → B → A, gunakan satu tab dan pilih identitas secara eksplisit. `role=buyer` hanya mengganti peran. Reset melalui `api.resetMock()` lalu muat ulang halaman, atau `?mock=0` kemudian `?mock=1`. Migrasi sesi lama hanya mereset data Assignment 2 dan membersihkan metadata lama, sambil mempertahankan data mock Assignment 1.
 
-Seed memuat dzaky, yae, bisma, serta ari (tanpa keypair), dua permintaan masuk menunggu, permintaan keluar menunggu/disetujui/terbuka, dan satu ditolak. Sesi mock Assignment 1 lama mendapat seed tambahan otomatis. Reset dengan `api.resetMock()` lalu muat ulang halaman, atau matikan dan nyalakan mock.
+Player berjalan terpisah dari izin API. Berhasilnya skenario tidak membuka viewer permintaan yang belum ditebus. Mode Cepat mempercepat eksekusi ×4; timestamp mempertahankan offset skenario dan menambahkan jeda manual 4,2 detik. Mengubah kode contoh saat langkah manual menghasilkan “Kode akses tidak valid”. Reset membatalkan timer. Kode contoh hanya berada pada langkah manual selama player menunggu, lalu dibersihkan.
 
-### Keputusan implementasi
+### Log dan batas metadata
 
-- Referensi yang diberikan di akar repo disalin ke [`reference/akses-log-reference.html`](reference/akses-log-reference.html). Struktur kartu detail kunci, sembilan fase, log bertimestamp, dan langkah manual mengikuti referensi; CSS produksi memakai token `app.css`.
-- Player tidak mengubah status atau izin permintaan. Hasil skenario berhasil hanya membuka simulasi; tab Data bersama tetap bergantung pada status API sebenarnya. Kontrol player tersedia hanya jika mock aktif dan URL memuat `scenario`.
-- Mode Cepat mempercepat jeda eksekusi ×4; timestamp tetap memakai offset skenario asli. Setelah langkah manual, timestamp berikutnya ditambah 4,2 detik. Jam log memakai Asia/Jakarta.
-- Blob mock adalah string `AWAN1.<base64url JSON metadata demo>.<base64url signature demo>`. Tidak ada K, private key, atau kriptografi browser yang dibuat. Blob terakhir disimpan di `accessBlobs` khusus untuk validasi mock, sesuai pengecualian dalam prompt; tidak dikembalikan oleh GET detail atau GET events dan tidak ditampilkan ulang.
-- Blob dari approve hanya ada di dialog sampai ditutup. Tombol Selesai membutuhkan checkbox pengiriman; Escape juga menutup dan membersihkan dialog. Jika blob hilang, pemilik dapat mencabut permintaan yang disetujui agar peminta membuat permintaan baru. Mock mengizinkan beberapa permintaan untuk pasangan akun yang sama karena kontrak tidak menentukan larangan duplikat.
-- Data bersama dibaca saat viewer dibuka dan tidak ditulis ke storage. Field `sharedData` dikecualikan dari serialisasi sesi mock. Meninggalkan tab Data bersama, berpindah halaman, atau terdeteksinya pencabutan membersihkan DOM dan object URL media. Nama, alamat, KTP, dan dokumen seed semuanya contoh.
-- `api.sharedFile(requestId, file, alg)` menangani endpoint media bersama melalui fetch dengan sesi yang sama, termasuk 401. Halaman tidak memiliki percabangan untuk URL media mock/nyata. Di mock, route download yang sama memeriksa peminta, status, algoritma, dan ID file sebelum mengembalikan biner contoh.
-- Log dipolling tiap 2 detik selama menunggu/disetujui. Viewer yang sedang terbuka juga memeriksa pencabutan tiap 2 detik dan ketika halaman kembali terlihat. Status terminal pada tab lain tidak dipolling terus-menerus. Pembacaan status saat aksi berlangsung diserialkan agar hasil approve/redeem/revoke tidak tertimpa respons lama.
-- UI menampilkan field profil yang sama dengan halaman Profil, dengan markup baris label/kontrol baca saja. Foto KTP dan semua dokumen menggunakan endpoint akses bersama. AES/RC4/DES mengikuti kontrak dan tidak menjalankan dekripsi di browser.
-- Error `code` dipertahankan oleh `ApiError` baik pada mock maupun fetch nyata. Blob yang gagal ditebus dibersihkan dari textarea; pengguna mendapat pesan sesuai kontrak serta saran meminta teks yang utuh untuk akunnya.
+Komponen log dapat digunakan ulang: `components/access_log.html` dan `js/access-log.js`. Halaman detail hanya menghubungkan permintaan/player ke renderer. Tujuh fase: Request, Approve, Generate K, Encrypt, Kirim (WA), Decrypt, Open.
 
-### Hasil checklist · 13 November 2026
+Mode asli memakai `created_at`, `decided_at`, `redeemed`, `expires_at`, dan status akhir untuk menyusun **timeline ringkasan**, bukan audit operasi kripto. Generate K/Encrypt diturunkan dari waktu keputusan dan perilaku persetujuan yang didokumentasikan backend. Waktu pengiriman di luar aplikasi, penebusan, dan pencabutan tidak disediakan, sehingga ditampilkan “–”; tidak dikarang. Durasi operasi dan total durasi disembunyikan. Catatan “Rincian langkah kripto menunggu endpoint event dari backend” selalu tampil pada mode ini. Tidak ada panggilan `/users`, endpoint event pembeli, atau endpoint admin.
 
-Diuji dengan Uvicorn `app.main:app --reload`, Chromium headless melalui Playwright, desktop 1280 × 900 dan mobile 375 × 812. Dependensi Python yang sudah ditentukan repo dipasang di virtualenv sementara `/tmp`; konfigurasi server uji, database, dan storage memakai data sementara. Tidak menambah dependensi aplikasi atau CDN.
+Kartu metadata menampilkan peserta, AES-256, RSA-2048 OAEP-SHA256, dan pembungkus AES-256-GCM. Fingerprint kunci berbagi belum disediakan API, sehingga tidak dibuat-buat. Fingerprint publik peminta resmi ditampilkan dalam dialog hasil approve/code dengan versi pendek delapan byte dan tombol salin versi lengkap. Tidak ada role admin yang dibuat; kebutuhan berikutnya tercatat di [FE-NEEDS.md](FE-NEEDS.md#assignment-2-kontrak-aktif-dan-kebutuhan-log-admin).
+
+### Kebersihan data browser
+
+- Tidak ada kriptografi aplikasi atau material kunci yang dibuat di browser. Kode asli adalah ciphertext base64 dari server, diperlakukan sebagai string buram.
+- Kode hanya ditampilkan pada dialog hasil approve/Salin ulang kode, form tempel, atau langkah manual simulasi. Dialog dibersihkan saat ditutup; input tempel dibersihkan setelah aksi dan saat meninggalkan Ringkasan. Kode tidak dimasukkan ke URL halaman, toast, log, localStorage, atau sessionStorage.
+- Mock menghasilkan string base64 344 karakter secara **pseudorandom dari metadata publik** permintaan dan fingerprint contoh. Ini ciphertext palsu untuk simulasi, bukan enkripsi. Kode stabil saat navigasi/Salin ulang, dapat dibandingkan setelah spasi dibuang, dan tidak perlu disimpan di storage. Fingerprint contoh juga hanya metadata, bukan material kunci.
+- Data bersama hanya berada dalam viewer aktif. DOM dan object URL media dibersihkan saat berpindah tab/halaman atau terdeteksi pencabutan/kedaluwarsa. Tidak ada salinan profil bersama di storage/log. Object URL unduhan/pratinjau dibatasi pada masa hidup viewer.
+- Permintaan menunggu/disetujui dipolling tiap 2 detik dan diperbarui ketika halaman kembali terlihat. Respons lama diserialkan dengan aksi yang baru selesai. Hilangnya akses ketika viewer terbuka membersihkan data yang sedang tampil. Unduhan baru tetap divalidasi server.
+- Error server ditampilkan dari `detail` tanpa kode error tambahan. 401 API/media mengikuti redirect sesi aplikasi; 403/404 dan 400 izin/masa berlaku tetap mengikuti respons backend.
+
+### Hasil checklist backend nyata
+
+Dijalankan 30 November 2026 dengan `uvicorn app.main:app --reload`, database SQLite/storage sementara, script seed asli, dan Chromium headless melalui Playwright. Dependensi yang sudah ditentukan `requirements.txt` dipasang pada virtualenv sementara; tidak menambah dependency aplikasi/CDN.
 
 | No. | Pemeriksaan | Hasil |
 | --- | --- | --- |
-| 1 | A mencari yae, menulis catatan, mengirim permintaan, dan melihatnya di Keluar dengan status menunggu | Lulus |
-| 2 | Pindah ke B, setujui, blob tampil sekali; Salin bekerja; checkbox mengaktifkan Selesai; dialog dibersihkan; approve kedua ditolak 409 | Lulus |
-| 2 | Tombol WhatsApp membuka tab `wa.me`, pesan berisi blob utuh dan `/akses/{id}`; tautan email memiliki subjek dan isi yang benar | Lulus; navigasi WhatsApp diintersep oleh browser uji, tidak mengirim pesan |
-| 3 | Kembali ke A, redeem blob utuh, akses terbuka, banner pemilik/waktu, foto KTP, dua dokumen, unduhan, dan pilihan AES/RC4/DES | Lulus |
-| 4 | Teks asal → bad_format; satu karakter blob diubah → bad_signature; blob request lain → wrong_recipient; pesan dan saran tampil di form | Lulus |
-| 5 | happy-path dan unsigned-happy berhasil; unsigned melewati Sign/Verify; tampered/forged gagal di Verify; wrong-key melewati Verify lalu gagal di Decrypt; fase lanjutan dilewati | Lulus untuk kelima skenario |
-| 5 | Langkah manual menghentikan player, menampilkan textarea berisi contoh, memindahkan fokus, lalu melanjutkan setelah Buka akses | Lulus |
-| 6 | Salin log menghasilkan teks polos; Unduh log menghasilkan `.log`; log tidak mengandung blob atau private key; implementasi mock tidak pernah menghasilkan nilai K/private key | Lulus |
-| 6 | Data profil bersama tidak tersimpan di sessionStorage dan DOM viewer kosong setelah pindah ke Ringkasan; foto/dokumen memakai media bersama | Lulus |
-| 7 | `role=store` diarahkan dari `/akses` ke `/toko` dan tidak mempunyai menu Akses data | Lulus |
-| Tambahan | Daftar, log, dan viewer tidak meluap secara horizontal pada 375 px; tabel menjadi kartu, fase dapat digulir dalam wadahnya | Lulus; diperiksa juga lewat screenshot |
-| Tambahan | Cabut akses memblokir viewer dan endpoint file berikutnya; status layar diperbarui setelah aksi | Lulus |
-| Tambahan | Tidak ada error JavaScript browser sepanjang checklist; pemeriksaan sintaks semua JS yang diubah serta `git diff --check` | Lulus |
+| 1 | Login UI sebagai budi; Keluar menampilkan Menunggu kode; tempel kode dari seed dengan spasi/baris baru; menjadi Terbuka; profil, KTP, dokumen dan banner masa berlaku tampil | Lulus di backend nyata |
+| 1 | Unduh KTP dan dokumen melalui UI dengan AES, RC4, DES; bandingkan SHA-256 hasil unduhan | Lulus; byte identik pada ketiga algoritma untuk masing-masing file |
+| 2 | Ubah satu karakter kode dan tempel teks asal | Lulus; server 400, UI menampilkan “Kode akses tidak valid” apa adanya |
+| 3 | Login UI sebagai citra; permintaan Kedaluwarsa tanpa tombol tempel | Lulus |
+| 4 | Login UI sebagai dzaky; Salin ulang kode budi memuat kode seed yang sama dan clipboard bekerja; Cabut mengubah status menjadi Dicabut | Lulus |
+| 4 | Viewer budi sedang terbuka ketika dzaky mencabut; polling membersihkan viewer; akses data/file berikutnya ditolak | Lulus; keduanya HTTP 400 sesuai backend |
+| 5 | Akun pembeli baru ari meminta hanya Dokumen; dzaky menyetujui 3 hari; verifikasi selisih expires_at/decided_at, kode base64, fingerprint dan tombol salin | Lulus; masa berlaku tepat 3 hari |
+| 5 | Tombol WhatsApp membuka tab wa.me dengan kode, cakupan, dan link permintaan yang benar; email memiliki isi yang benar | Lulus; navigasi wa.me diintersep dalam browser uji, tidak mengirim pesan/email |
+| 5 | Ari menebus kode dan viewer hanya menampilkan Dokumen, tanpa seksinya Profil/KTP | Lulus |
+| 6 | Minta data sendiri, username tidak ada, cakupan kosong, serta permintaan aktif ganda | Lulus; UI memakai pesan kontrak. Cakupan kosong divalidasi juga langsung ke backend (400) |
+| 7 | Login UI sebagai elektra lalu buka /akses; guard mengarah ke /toko; menu akses tidak ada; endpoint akses menghasilkan 403 | Lulus |
+| 8 | Mock: Salin ulang, kode salah, redeem dengan whitespace, viewer, cakupan sebagian, masa berlaku 3 hari, ID integer | Lulus |
+| 8 | Keempat skenario selesai: happy-path semua fase selesai; wrong-code gagal di Decrypt/Open dilewati; revoked gagal pada fase Open setelah akses sempat terbuka; expired gagal di Decrypt/Open dilewati | Lulus |
+| 8 | Fokus dipindahkan ke langkah manual, pause/resume, reset timer, prefers-reduced-motion, unduh .log dan salin log | Lulus |
+| 9 | Tidak ada private key/kunci berbagi di DOM/storage/log; kode tidak ada dalam log dan storage nyata; plaintext bersama dibersihkan ketika berpindah tab | Lulus |
+| Tambahan | Migrasi sesi mock lama mempertahankan paket Assignment 1, membersihkan field lama, memperbarui masa berlaku seed, dan tidak menyimpan kode yang diambil melalui API | Lulus |
+| Tambahan | Tidak ada panggilan endpoint yang belum tersedia dan tidak ada error JavaScript browser | Lulus pada backend nyata dan mock |
+| Tambahan | Daftar, log, dan viewer pada 375 × 812; desktop 1280 × 900 | Lulus; diperiksa ukuran halaman dan screenshot |
 
-Mode **mock mati** juga diuji melalui intersepsi respons API di browser sesuai kontrak: blob buram diteruskan tanpa parsing oleh halaman, error.code tetap tampil, media diambil melalui fetch nyata ke endpoint bersama, ketiga algoritma dikirim ke server, kontrol skenario tersembunyi, pencabutan saat viewer terbuka membersihkan data melalui polling, dan 401 media mengarahkan ke `/masuk?...&sesi=habis`.
-
-Backend Assignment 2 belum diimplementasikan dalam pekerjaan ini. Pengujian mock mati di atas memverifikasi perilaku FE terhadap respons kontrak, **bukan integrasi dengan implementasi BE Assignment 2 yang sesungguhnya**. Setelah BE siap, matikan mock dan ulangi checklist dengan dua akun nyata, termasuk validasi kriptografi server, persistensi kunci terbungkus, otorisasi, dan pencabutan akses. Kontrak lengkap ada di [`FE-NEEDS.md`](FE-NEEDS.md#assignment-2-endpoint-yang-dibutuhkan-fe).
+Tidak ditemukan perilaku backend yang menghalangi checklist integrasi ini. Batas yang tersisa adalah metadata event/admin yang memang belum disediakan; kebutuhan tersebut dicatat untuk tim BE tanpa mengubah backend.

@@ -163,17 +163,17 @@
         stores: j.stores,
         claims: j.claims.items,
         claimDetails: claimDetails,
-        accessVersion: 2,
+        accessVersion: 3,
         accessRequests: j["access-requests"].items,
-        accessCodes: {},
         accessFingerprints: {},
         nextId: 100
       };
     }
     // Migrasi hanya data akses versi lama; fitur Assignment 1 tetap dipertahankan.
-    if (state.accessVersion !== 2) {
+    if (state.accessVersion !== 3) {
       state.accessRequests = (await loadJson("access-requests")).items;
-      state.accessVersion = 2; state.accessCodes = {}; state.accessFingerprints = {};
+      state.accessVersion = 3; state.accessFingerprints = {};
+      delete state.accessCodes; delete state.accessSeededAt;
       delete state.users; delete state.accessBlobs; delete state.accessEvents; delete state.sharedData;
     }
     if (!state.accessSeededAt) {
@@ -187,7 +187,6 @@
       state.accessSeededAt = new Date(started).toISOString();
     }
     state.accessRequests.forEach(function (r) {
-      if (r.status === "disetujui" && !state.accessCodes[r.id]) state.accessCodes[r.id] = makeAccessCode();
       if (!state.accessFingerprints[r.requester.id]) state.accessFingerprints[r.requester.id] = fingerprint();
       expire(r);
     });
@@ -232,13 +231,20 @@
     return Array.from({length: 32}, function () { return Math.floor(Math.random() * 256).toString(16).padStart(2, "0"); }).join(":");
   }
   var mockBuyers = [{id: 1, username: "dzaky"}, {id: 2, username: "budi"}, {id: 3, username: "citra"}, {id: 4, username: "ari"}, {id: 5, username: "bisma"}];
-  function makeAccessCode() {
-    // Ciphertext contoh 256 byte; tidak ada kunci berbagi atau private key.
-    return btoa(Array.from({length: 256}, function () { return String.fromCharCode(Math.floor(Math.random() * 256)); }).join(""));
+  function makeAccessCode(r) {
+    // Pseudorandom ciphertext demo dari metadata publik; stabil tanpa menyimpan kode di storage.
+    // Ini bukan enkripsi dan tidak pernah membuat material kunci.
+    var seed = 2166136261;
+    var metadata = [r.id, r.created_at, r.decided_at, state.accessFingerprints[r.requester.id]].join(":");
+    for (var i = 0; i < metadata.length; i++) seed = Math.imul(seed ^ metadata.charCodeAt(i), 16777619);
+    return btoa(Array.from({length:256}, function () {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return String.fromCharCode(seed & 255);
+    }).join(""));
   }
   function expire(r) {
     if (r && r.status === "disetujui" && r.expires_at && new Date(r.expires_at) <= new Date()) {
-      r.status = "kedaluwarsa"; r.redeemed = false; delete state.accessCodes[r.id];
+      r.status = "kedaluwarsa"; r.redeemed = false;
     }
     return r;
   }
@@ -251,7 +257,7 @@
     return null;
   }
   function codeOut(r) {
-    return {access_code: state.accessCodes[r.id], code_algorithm: "RSA-2048 OAEP-SHA256", requester_fingerprint: state.accessFingerprints[r.requester.id]};
+    return {access_code: makeAccessCode(r), code_algorithm: "RSA-2048 OAEP-SHA256", requester_fingerprint: state.accessFingerprints[r.requester.id]};
   }
   async function sharedData(r) {
     var data = await loadJson("shared-data");
@@ -295,19 +301,18 @@
         var days = body && body.valid_days != null ? body.valid_days : 7;
         if (!Number.isInteger(days) || days < 1 || days > 30) return err(400, "Input tidak valid: valid_days");
         r.status = "disetujui"; r.decided_at = nowIso(); r.expires_at = new Date(Date.now() + days * 86400000).toISOString();
-        state.accessCodes[r.id] = makeAccessCode();
         return ok(Object.assign({}, r, codeOut(r)));
       }
       if (action === "redeem") {
         var failure = requireActive(r); if (failure) return failure;
         var code = String(body && body.access_code || "").replace(/\s/g, "");
-        if (code !== state.accessCodes[r.id]) return err(400, "Kode akses tidak valid");
+        if (code !== makeAccessCode(r)) return err(400, "Kode akses tidak valid");
         r.redeemed = true;
       } else if (action === "reject") {
         r.status = "ditolak"; r.decided_at = nowIso();
       } else {
         if (r.status !== "disetujui") return err(400, "Hanya akses yang sudah disetujui yang bisa dicabut");
-        r.status = "dicabut"; r.redeemed = false; delete state.accessCodes[r.id];
+        r.status = "dicabut"; r.redeemed = false;
       }
       return ok(r);
     }],

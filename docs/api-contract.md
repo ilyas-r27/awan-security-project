@@ -141,3 +141,57 @@ Error penting (semua 400, `detail` bisa langsung ditampilkan):
 Saran tampilan:
 - `access_code` panjangnya sekitar 344 karakter base64. Sediakan tombol **Salin** dan tautan **Kirim lewat WhatsApp** (`https://wa.me/?text=` + kode yang di-URL-encode). Spasi dan baris baru saat ditempel tetap diterima.
 - Tampilkan `requester_fingerprint` ke pemilik supaya bisa dicocokkan dengan peminta.
+
+## Assignment 3: tanda tangan digital PDF
+
+Setiap PDF yang diupload (`POST /files`, kategori `document`) **langsung ditandatangani** dengan private key RSA pemilik sebelum dienkripsi. Format tanda tangan PAdES (RSA-2048 + SHA-256), tertanam di dalam PDF, jadi PDF hasil unduhan bisa dicek juga di Adobe Acrobat. Kalau pemilik belum punya pasangan kunci, otomatis dibuatkan.
+
+Akibatnya PDF yang diunduh **sedikit lebih besar** dari file aslinya (sekitar 8 KB), karena tanda tangan ditambahkan di bagian akhir. `size_bytes` sudah mengikuti ukuran baru. File selain PDF tidak berubah.
+
+PDF yang rusak atau dilindungi password tetap disimpan, tapi tanpa tanda tangan.
+
+| Method | Path | Siapa | Body | Respons |
+| --- | --- | --- | --- | --- |
+| GET | `/files/{id}/signature` | pemilik, atau toko yang punya akses lewat klaim | | hasil verifikasi |
+| POST | `/files/{id}/sign` | pemilik | | hasil verifikasi. Untuk PDF lama yang belum bertanda tangan |
+| GET | `/access-requests/{id}/files/{file_id}/signature` | peminta (Assignment 2), setelah kode ditempel | | hasil verifikasi |
+| POST | `/signatures/verify` | login | **isi PDF mentah** (`Content-Type: application/pdf`, bukan multipart), maks. 20 MB | hasil verifikasi, `file_id: null` |
+| GET | `/signatures/certificate` | login | | `{"username", "certificate_pem", "fingerprint", "algorithm"}` |
+| GET | `/signatures/certificate.cer` | login | | file sertifikat `awan-{username}.cer`, untuk diimpor ke Adobe |
+
+Hasil verifikasi:
+
+```json
+{"file_id": 9, "signed": true, "valid": true,
+ "algorithm": "RSA-2048 SHA-256 (PAdES)",
+ "message": "Tanda tangan valid. Dokumen tidak berubah sejak ditandatangani dzaky",
+ "signer": {"user_id": 3, "username": "dzaky", "common_name": "dzaky"},
+ "signed_at": "2026-11-30T16:43:10+07:00",
+ "signatures": [{"signer": {"user_id": 3, "username": "dzaky", "common_name": "dzaky"},
+                 "signed_at": "2026-11-30T16:43:10+07:00", "intact": true, "trusted": true,
+                 "covers_whole_file": true, "certificate_fingerprint": "ab:cd:…"}]}
+```
+
+- `valid` hanya `true` kalau tanda tangan terakhir utuh, dibuat oleh user Awan, dan tidak ada perubahan setelahnya. `message` bisa langsung ditampilkan.
+- `signed: false` berarti PDF belum ditandatangani (`signer`, `signed_at` bernilai `null`, `signatures` kosong).
+- `signatures` berisi semua tanda tangan, urut dari yang pertama. Biasanya satu, tapi bisa dua kalau PDF sudah ditandatangani pihak lain sebelum diupload.
+
+Isi `message` yang mungkin:
+- "Tanda tangan valid. Dokumen tidak berubah sejak ditandatangani {username}"
+- "Tanda tangan tidak valid: isi dokumen sudah diubah setelah ditandatangani"
+- "Tanda tangan {username} asli, tapi ada perubahan pada PDF setelah ditandatangani"
+- "Isi dokumen utuh, tapi penanda tangan tidak dikenal di Awan"
+- "PDF ini belum ditandatangani", "PDF ini tidak bisa dibaca untuk diverifikasi"
+
+Error:
+- 400 "Hanya file PDF yang punya tanda tangan digital" (signature untuk file non-PDF)
+- 400 "Hanya file PDF yang bisa ditandatangani", "PDF ini sudah kamu tandatangani", "PDF ini tidak bisa ditandatangani (rusak atau dilindungi password)"
+- 400 "File bukan PDF yang bisa dibaca" (`/signatures/verify`), 413 "Ukuran PDF maksimal 20 MB"
+- 404 "File tidak ditemukan" (bukan pemilik dan tidak punya akses)
+
+Contoh `fetch` untuk verifikasi file pilihan user:
+
+```js
+const file = input.files[0];
+const r = await fetch("/signatures/verify", {method: "POST", headers: {"Content-Type": "application/pdf"}, body: file});
+```

@@ -262,6 +262,17 @@ Keputusan (dari Yae, 2026-11-13):
 - Status: `menunggu`, `disetujui`, `ditolak`, `dicabut`, dan `kedaluwarsa` (dihitung dari `expires_at`).
 - `scripts/seed_akses.py` menyiapkan contoh demo: satu akses aktif dan satu yang sudah kedaluwarsa.
 
+## Assignment 3: Digital Signature (tanda tangan PDF)
+
+Tugas dari slide: (1) semua PDF yang diupload bisa ditandatangani dengan private key pemilik; (2) web app bisa memverifikasi tanda tangan; (3) tanda tangan tertanam di PDF (nilai tambah kalau bisa diverifikasi PDF reader lain); (4) web app membuat key pair kalau user belum punya. Library boleh untuk key pair, hash, dan enkripsi.
+
+Keputusan (dari Yae, 2026-11-30):
+- PDF ditandatangani **otomatis saat upload**, plus `POST /files/{id}/sign` untuk PDF lama. PDF rusak/berpassword tetap disimpan tanpa tanda tangan.
+- **Pengecualian streaming**: PDF (maks. 20 MB) ditampung utuh di RAM untuk ditandatangani sebelum dienkripsi. Tetap tidak ada plaintext di disk.
+- Verifikasi boleh oleh pemilik, toko yang punya `file_keys` lewat klaim, dan peminta Assignment 2. Selain itu 404. `POST /signatures/verify` untuk PDF mentah yang diunggah user login.
+- PAdES via pyHanko (RSA-2048 + SHA-256), sertifikat X.509 self-signed per user (`user_certificates`, data publik). Hanya sertifikat yang tersimpan di server yang dipercaya.
+- Menandatangani PDF lama: kunci file tetap, IV/nonce dan file ciphertext baru, sehingga bungkus untuk toko dan peminta tetap berlaku.
+
 ## Urutan kerja
 
 Kerjakan satu fase, jalankan test, lalu commit sebelum lanjut. Di akhir tiap fase, ringkas apa yang selesai dan apa yang perlu aku cek.

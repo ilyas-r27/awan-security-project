@@ -21,6 +21,7 @@ This README is written so that you can come back after a long time, run the app 
 9. [Known limitations](#9-known-limitations)
 10. [Glossary](#10-glossary)
 12. [Assignment 2: data access requests](#12-assignment-2-data-access-requests-key-management)
+13. [Assignment 3: digital signatures on PDFs](#13-assignment-3-digital-signatures-on-pdfs)
 
 ---
 
@@ -389,6 +390,27 @@ python scripts/seed_akses.py --password demo12345
 ```
 
 This creates buyers `budi` and `citra` and sample data for `dzaky` (dummy profile, a plain image instead of a real ID card, a sample PDF). `budi`'s request is active and his access code is printed in the terminal; `citra`'s request has already expired.
+
+## 13. Assignment 3: digital signatures on PDFs
+
+Every PDF a buyer uploads is signed with the owner's RSA private key before it is encrypted, and the app can verify the signature later.
+
+```
+upload PDF -> kept in memory (max 20 MB, never written to disk in plaintext)
+           -> the owner's RSA-2048 key pair is created if it does not exist yet
+           -> a self-signed X.509 certificate (CN = username) is created once for that key
+           -> pyHanko embeds a PAdES signature (SHA-256 hash, RSA signature) in the PDF
+           -> the signed PDF is encrypted with AES, RC4 and DES as usual
+verify     -> the PDF is decrypted in memory and pyHanko checks the embedded signature:
+              is the hash still correct (not modified), and does the certificate's public key
+              belong to an Awan user (only certificates stored by the server are trusted)
+```
+
+Because the signature lives inside the PDF, a downloaded file can also be opened in Adobe Acrobat, which shows the signature in its Signatures panel. Adobe reports the document as unmodified but the signer as unknown, because the certificate is self-signed. To make Adobe show it as fully trusted, download the certificate from `GET /signatures/certificate.cer` and add it in Acrobat under *Preferences > Signatures > Identities & Trusted Certificates > Trusted Certificates > Import*.
+
+PDFs uploaded before this feature (or ones that could not be signed) can be signed with `POST /files/{id}/sign`. The file keys stay the same, so stores with a claim and Assignment 2 requesters keep access. Who can verify: the owner, a store that received the file through a claim, and an Assignment 2 requester. Anyone logged in can also verify a PDF file directly with `POST /signatures/verify`. The code lives in `app/crypto/pdfsign.py` and `app/services/signatures.py`, with endpoints listed in `docs/api-contract.md`.
+
+`scripts/seed_akses.py` now uploads `dzaky`'s sample PDF signed, so the demo data already has a signed document.
 
 ## Team
 

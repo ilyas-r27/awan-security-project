@@ -1,76 +1,85 @@
-/* Komponen akses bersama. Blob hanya hidup selama dialog persetujuan terbuka. */
+/* Komponen akses data, mengikuti kontrak backend di docs/api-contract.md. */
 (function () {
   "use strict";
   var E = App.esc;
+  var SCOPES = {profile: "Profil", id_card: "Foto KTP", documents: "Dokumen"};
+  function scopeText(scope) { return Object.keys(SCOPES).filter(function (key) { return scope && scope[key]; }).map(function (key) { return SCOPES[key]; }).join(", "); }
+  function scopeChips(scope) { return Object.keys(SCOPES).filter(function (key) { return scope && scope[key]; }).map(function (key) { return '<span class="badge badge-neutral">' + SCOPES[key] + '</span>'; }).join(" "); }
+  function canView(r) { return r.status === "disetujui" && r.redeemed; }
+  function badge(r) {
+    var labels = {menunggu: "Menunggu", disetujui: r.redeemed ? "Terbuka" : "Menunggu kode", ditolak: "Ditolak", dicabut: "Dicabut", kedaluwarsa: "Kedaluwarsa"};
+    return '<span class="badge badge-' + (canView(r) ? 'diterima' : E(r.status)) + '">' + E(labels[r.status] || r.status) + '</span>';
+  }
   function fingerprint(fp) {
-    if (!fp) return '<span class="muted">Belum dibuat</span>';
+    if (!fp) return '<span class="muted">Belum tersedia</span>';
     return '<span class="fingerprint mono">' + E(fp.split(":").slice(0, 8).join(":") + "…") + '</span> <button class="btn btn-ghost" type="button" data-copy-fp="' + E(fp) + '" aria-label="Salin fingerprint lengkap">Salin</button>';
   }
   async function copy(value) {
     try { await navigator.clipboard.writeText(value); App.toast("Berhasil disalin"); }
     catch (e) { App.toast("Tidak bisa menyalin. Pilih teks lalu salin secara manual.", "error"); }
   }
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-copy-fp]");
-    if (b) copy(b.dataset.copyFp);
-  });
+  document.addEventListener("click", function (e) { var b = e.target.closest("[data-copy-fp]"); if (b) copy(b.dataset.copyFp); });
   function dialog(title, content) {
     var dlg = document.createElement("dialog"); dlg.className = "dialog access-dialog";
-    var heading = "access-dialog-heading";
-    dlg.setAttribute("aria-labelledby", heading);
-    dlg.innerHTML = '<div class="dialog-body"><h3 id="' + heading + '">' + E(title) + '</h3>' + content + '</div>';
-    document.body.appendChild(dlg);
-    var previous = document.activeElement;
+    dlg.setAttribute("aria-labelledby", "access-dialog-heading");
+    dlg.innerHTML = '<div class="dialog-body"><h3 id="access-dialog-heading">' + E(title) + '</h3>' + content + '</div>';
+    document.body.appendChild(dlg); var previous = document.activeElement;
     dlg.addEventListener("close", function () { dlg.replaceChildren(); dlg.remove(); if (previous && previous.isConnected) previous.focus(); }, {once: true});
     dlg.showModal(); return dlg;
   }
-  function requestAccess(user) {
+  function requestAccess() {
     return new Promise(function (resolve) {
-      var dlg = dialog("Minta akses ke " + user.username, '<p class="desc">Pemilik akan melihat permintaanmu sebelum membagikan profil, KTP, dan dokumen.</p><form id="access-request-form"><label for="access-note">Catatan (opsional)</label><textarea class="textarea" id="access-note" maxlength="1000" rows="3"></textarea><div class="form-alert" role="alert" hidden></div><div class="access-actions"><button class="btn" type="button" data-cancel>Batal</button><button class="btn btn-primary" type="submit">Minta akses</button></div></form>');
+      var dlg = dialog("Minta akses data", '<p class="desc">Masukkan username pemilik dan pilih data yang diperlukan. Video tidak termasuk.</p><form id="access-request-form"><label for="owner-username">Username pemilik</label><input class="input" id="owner-username" name="username" maxlength="64" required autocomplete="off"><fieldset class="access-scope"><legend>Cakupan data</legend>' + Object.keys(SCOPES).map(function (key) { return '<label class="access-check"><input type="checkbox" name="' + key + '" checked>' + SCOPES[key] + '</label>'; }).join("") + '</fieldset><div class="form-alert" role="alert" aria-live="polite" hidden></div><div class="access-actions"><button class="btn" type="button" data-cancel>Batal</button><button class="btn btn-primary" type="submit">Minta akses</button></div></form>');
       var sent = false;
       dlg.addEventListener("close", function () { resolve(sent); }, {once: true});
       dlg.querySelector("[data-cancel]").onclick = function () { dlg.close(); };
       dlg.querySelector("form").onsubmit = async function (e) {
-        e.preventDefault(); var btn = e.submitter; App.setBusy(btn, true);
-        try { await api.post("/access-requests", {owner_user_id: user.id, note: dlg.querySelector("textarea").value.trim()}); sent = true; App.toast("Permintaan akses terkirim"); dlg.close(); }
-        catch (err) { App.formAlert(dlg.querySelector(".form-alert"), err.detail); }
+        e.preventDefault(); var scope = {};
+        Object.keys(SCOPES).forEach(function (key) { scope[key] = dlg.querySelector('[name="' + key + '"]').checked; });
+        var alert = dlg.querySelector(".form-alert");
+        if (!Object.keys(scope).some(function (key) { return scope[key]; })) { App.formAlert(alert, "Pilih minimal satu data yang diminta"); return; }
+        var btn = e.submitter; App.setBusy(btn, true); App.formAlert(alert, null);
+        try { await api.post("/access-requests", {username: dlg.querySelector("#owner-username").value.trim(), scope: scope}); sent = true; App.toast("Permintaan akses terkirim"); dlg.close(); }
+        catch (err) { App.formAlert(alert, err.detail); }
         finally { App.setBusy(btn, false); }
       };
-      dlg.querySelector("textarea").focus();
+      dlg.querySelector("input").focus();
     });
   }
-  async function approve(r) {
-    if (!await App.confirm({title: "Bagikan data pribadi?", body: r.owner.username + " akan berbagi profil, KTP, dan dokumen dengan " + r.requester.username + ". Teks kunci perlu dikirim melalui WhatsApp atau email.", confirm: "Setujui"})) return false;
-    var dlg = dialog("Menyiapkan akses", '<p class="desc" role="status"><i data-lucide="loader-circle" class="spin"></i> <span id="approve-progress">Membuat kunci sesi…</span></p>');
-    var progress = ["Membungkus dengan kunci publik " + r.requester.username + "…", r.signed ? "Menandatangani…" : "Menyiapkan teks tanpa tanda tangan…"], idx = 0;
-    var ticker = setInterval(function () { var el = dlg.querySelector("#approve-progress"); if (el) el.textContent = progress[Math.min(idx++, progress.length - 1)]; }, 100);
-    var busy = true, result = null;
-    dlg.addEventListener("cancel", function (e) { if (busy) e.preventDefault(); });
-    try {
-      result = await api.post("/access-requests/" + encodeURIComponent(r.id) + "/approve");
-      clearInterval(ticker); busy = false;
-      var link = location.origin + "/akses/" + encodeURIComponent(r.id);
-      var message = "Awan: " + r.owner.username + " menyetujui permintaan aksesmu. Masuk sebagai " + r.requester.username + ", lalu tempel teks kunci berikut di " + link + "\n\n" + result.key_blob;
-      dlg.innerHTML = '<div class="dialog-body"><h3 id="access-dialog-heading">Kirim teks kunci</h3><p class="notice notice-warn">Teks ini hanya ditampilkan sekali.</p><p class="desc">Kirim melalui saluran yang kamu percaya. Teks ini dibungkus untuk ' + E(r.requester.username) + '.</p><label for="approved-blob">Teks kunci</label><textarea readonly class="textarea key-blob" id="approved-blob" rows="5" spellcheck="false"></textarea><p>Fingerprint K: ' + fingerprint(result.key_fingerprint) + '</p><p class="desc">' + (result.signed ? 'RSA-PSS · ditandatangani pemilik' : 'Tidak ditandatangani') + '</p><div class="access-actions"><button class="btn" id="blob-copy">Salin</button><a class="btn" id="blob-wa" target="_blank" rel="noopener noreferrer">Kirim via WhatsApp</a><a class="btn" id="blob-mail">Kirim via email</a></div><label class="access-check"><input type="checkbox" id="blob-sent">Saya sudah mengirim teks ini</label><div class="access-actions"><button class="btn btn-primary" id="blob-done" disabled>Selesai</button></div></div>';
-      dlg.querySelector("textarea").value = result.key_blob;
-      dlg.querySelector("#blob-wa").href = "https://wa.me/?text=" + encodeURIComponent(message);
-      dlg.querySelector("#blob-mail").href = "mailto:?subject=" + encodeURIComponent("Awan · akses data #" + r.id) + "&body=" + encodeURIComponent(message);
-      dlg.querySelector("#blob-copy").onclick = function () { copy(dlg.querySelector("textarea").value); };
-      dlg.querySelector("#blob-sent").onchange = function (e) { dlg.querySelector("#blob-done").disabled = !e.target.checked; };
-      dlg.querySelector("#blob-done").onclick = function () { dlg.close(); };
-      // Blob tidak dipertahankan setelah dialog ditutup.
-      result = null; message = null;
-      App.icons(dlg); dlg.querySelector("textarea").focus();
-      await new Promise(function (resolve) { dlg.addEventListener("close", resolve, {once: true}); });
-      return true;
-    } catch (err) { dlg.close(); App.toast(err.detail || "Tidak bisa menyetujui permintaan.", "error"); return false; }
-    finally { clearInterval(ticker); result = null; }
+  function approveOptions(r) {
+    return new Promise(function (resolve) {
+      var dlg = dialog("Bagikan data pribadi?", '<p class="desc">' + E(r.owner.username) + ' akan berbagi ' + E(scopeText(r.scope)) + ' dengan ' + E(r.requester.username) + '.</p><label for="valid-days">Masa berlaku</label><select class="select" id="valid-days">' + [1,3,7,14,30].map(function (days) { return '<option value="' + days + '"' + (days === 7 ? ' selected' : '') + '>' + days + ' hari</option>'; }).join("") + '</select><p class="desc">Kirim kode akses melalui WhatsApp atau email setelah disetujui.</p><div class="access-actions"><button class="btn" data-cancel>Batal</button><button class="btn btn-primary" data-approve>Setujui</button></div>');
+      var value = null;
+      dlg.addEventListener("close", function () { resolve(value); }, {once:true});
+      dlg.querySelector("[data-cancel]").onclick = function () { dlg.close(); };
+      dlg.querySelector("[data-approve]").onclick = function () { value = +dlg.querySelector("#valid-days").value; dlg.close(); };
+    });
+  }
+  function showCode(r, result) {
+    var dlg = dialog("Kirim kode akses", '<p class="desc">Kode dibungkus untuk ' + E(r.requester.username) + '. Pemilik dapat menyalinnya kembali selama akses masih aktif.</p><label for="access-code-output">Kode akses</label><textarea readonly class="textarea access-code" id="access-code-output" rows="5" spellcheck="false" autocomplete="off"></textarea><p class="mono">' + E(result.code_algorithm) + '</p><p>Berlaku sampai ' + E(App.fmtDateTime(result.expires_at)) + '</p><p>Fingerprint peminta: ' + fingerprint(result.requester_fingerprint) + '</p><p class="desc">Cocokkan fingerprint ini dengan peminta.</p><div class="access-actions"><button class="btn" id="code-copy">Salin</button><a class="btn" id="code-wa" target="_blank" rel="noopener noreferrer">Kirim via WhatsApp</a><a class="btn" id="code-mail">Kirim via email</a><button class="btn btn-primary" id="code-done">Selesai</button></div>');
+    dlg.querySelector("textarea").value = result.access_code;
+    var message = "Awan: " + r.owner.username + " membagikan " + scopeText(r.scope) + ". Masuk sebagai " + r.requester.username + ", lalu tempel kode akses ini di " + location.origin + "/akses/" + r.id + ". Berlaku sampai " + App.fmtDateTime(result.expires_at) + ".\n\n" + result.access_code;
+    dlg.querySelector("#code-wa").href = "https://wa.me/?text=" + encodeURIComponent(message);
+    dlg.querySelector("#code-mail").href = "mailto:?subject=" + encodeURIComponent("Awan · akses data #" + r.id) + "&body=" + encodeURIComponent(message);
+    dlg.querySelector("#code-copy").onclick = function () { copy(dlg.querySelector("textarea").value); };
+    dlg.querySelector("#code-done").onclick = function () { dlg.close(); };
+    message = null; result = null; App.icons(dlg); dlg.querySelector("textarea").focus();
+    return new Promise(function (resolve) { dlg.addEventListener("close", function () { resolve(true); }, {once:true}); });
   }
   async function action(r, name) {
-    if (name === "approve") return approve(r);
+    if (name === "approve" || name === "code") {
+      var days = name === "approve" ? await approveOptions(r) : null;
+      if (name === "approve" && days == null) return false;
+      var loading = dialog("Menyiapkan kode akses", '<p role="status" class="desc"><i data-lucide="loader-circle" class="spin"></i> ' + (name === "approve" ? 'Server membuat kunci berbagi dan kode akses…' : 'Memuat kode akses…') + '</p>');
+      loading.addEventListener("cancel", function (e) { e.preventDefault(); }); App.icons(loading);
+      try {
+        var response = name === "approve" ? await api.post("/access-requests/" + r.id + "/approve", {valid_days: days}) : await api.get("/access-requests/" + r.id + "/code");
+        loading.close(); return await showCode(r, response);
+      } catch (err) { loading.close(); App.toast(err.detail, "error"); return false; }
+    }
     var reject = name === "reject";
-    if (!await App.confirm({title: reject ? "Tolak permintaan?" : "Cabut akses?", body: reject ? "Peminta tidak akan bisa membuka datamu." : "Peminta tidak bisa memuat data atau mengunduh file lagi setelah akses dicabut.", confirm: reject ? "Tolak" : "Cabut", danger: true})) return false;
-    try { await api.post("/access-requests/" + encodeURIComponent(r.id) + "/" + name); App.toast(reject ? "Permintaan ditolak" : "Akses dicabut"); return true; }
+    if (!await App.confirm({title: reject ? "Tolak permintaan?" : "Cabut akses?", body: reject ? "Peminta tidak akan bisa membuka data dalam permintaan ini." : "Peminta tidak bisa memuat data atau mengunduh file lagi setelah akses dicabut.", confirm: reject ? "Tolak" : "Cabut", danger:true})) return false;
+    try { await api.post("/access-requests/" + r.id + "/" + name); App.toast(reject ? "Permintaan ditolak" : "Akses dicabut"); return true; }
     catch (err) { App.toast(err.detail, "error"); return false; }
   }
   function tabs(root, selector, onSelect) {
@@ -84,5 +93,5 @@
       };
     });
   }
-  window.AccessUI = {fingerprint: fingerprint, copy: copy, request: requestAccess, action: action, tabs: tabs};
+  window.AccessUI = {fingerprint:fingerprint, copy:copy, request:requestAccess, action:action, tabs:tabs, badge:badge, scopeChips:scopeChips, scopeText:scopeText, canView:canView};
 })();

@@ -79,10 +79,10 @@ def akses(request: Request):
 
 
 @router.get("/akses/{request_id}")
-def akses_detail(request: Request, request_id: str):
+def akses_detail(request: Request, request_id: int):
     return render(request, "akses_detail", active="akses", request_id=request_id, data_view=False)
 
 
 @router.get("/akses/{request_id}/data")
-def akses_data(request: Request, request_id: str):
+def akses_data(request: Request, request_id: int):
     return render(request, "akses_detail", active="akses", request_id=request_id, data_view=True)

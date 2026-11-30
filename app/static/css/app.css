@@ -439,12 +439,12 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 .fingerprint{color:var(--brand-600);overflow-wrap:anywhere}
 .badge-menunggu{color:var(--warn);background:var(--warn-soft)}
 .badge-disetujui{color:var(--brand-600);background:var(--brand-50)}
-.badge-terbuka{color:var(--ok);background:var(--ok-soft)}
+.badge-kedaluwarsa{color:var(--warn);background:var(--warn-soft)}
 .badge-dicabut{color:var(--muted);background:var(--surface-hover)}
 .access-dialog.dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
 .access-dialog .access-actions{margin-top:16px}
 .access-check{display:flex;gap:8px;align-items:center;margin:20px 0 8px}
-.key-blob{font:400 12px/20px var(--font-mono);overflow-wrap:anywhere;word-break:break-all;max-height:180px;overflow:auto;resize:vertical}
+.access-code{font:400 12px/20px var(--font-mono);overflow-wrap:anywhere;word-break:break-all;max-height:180px;overflow:auto;resize:vertical}
 .access-kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px 20px;margin:0}
 .access-kv dt{font-size:12px;color:var(--muted)}
 .access-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -460,7 +460,7 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 .scenario-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px}
 .scenario-controls .select{width:auto;max-width:100%}
 .phases-scroll{overflow-x:auto;border-block:1px solid var(--border);padding:16px 0;margin-top:24px}
-.access-phases{display:grid;grid-template-columns:repeat(9,minmax(90px,1fr));gap:8px;min-width:940px}
+.access-phases{display:grid;grid-template-columns:repeat(7,minmax(90px,1fr));gap:8px;min-width:760px}
 .access-phase{min-width:0}
 .phase-label{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}
 .phase-bar{height:30px;display:flex;justify-content:space-between;gap:4px;align-items:center;border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 6px;background:var(--surface);color:var(--muted);font:400 10px/16px var(--font-mono)}
@@ -512,3 +512,7 @@ details.disclosure[open] > summary{border-bottom:1px solid var(--border)}
 @media(prefers-reduced-motion:reduce){.spin,.access-state.is-running,.skeleton{animation:none!important}}
 .access-dialog .spin{animation:spin .8s linear infinite}
 @media(prefers-reduced-motion:reduce){.access-dialog .spin{animation:none}}
+
+.access-scope{border:1px solid var(--border);border-radius:var(--radius-md);margin:16px 0;padding:8px 12px}
+.access-scope .access-check{margin:8px 0}
+.access-scope legend{padding:0 4px;color:var(--muted)}

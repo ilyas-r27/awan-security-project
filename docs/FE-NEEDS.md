@@ -37,60 +37,39 @@ Hal yang dibutuhkan halaman FE tapi belum tertulis jelas di kontrak PRD. Usulan 
 - Router halaman memakai path `/masuk`, `/daftar`, `/brankas`, `/unboxing/baru`, `/paket/{id}`, `/paket/{id}/klaim`, `/profil`, `/statistik`, `/toko`, `/toko/klaim/{id}`, `/tidak-ditemukan`. Jangan sampai bentrok dengan path API.
 
 
-## Assignment 2: endpoint yang dibutuhkan FE
+## Assignment 2: kontrak aktif dan kebutuhan log admin
 
+Frontend mengikuti **docs/api-contract.md**, bagian “Assignment 2: permintaan akses data”. Tidak ada usulan endpoint pembeli tambahan. ID permintaan integer; pembuatan memakai username dan cakupan; persetujuan memakai valid_days; kode akses dapat diambil ulang pemilik; penebusan memakai access_code; akses terbuka ditentukan oleh status disetujui dan redeemed. Error ditampilkan dari detail server apa adanya.
 
-Implementasikan semua ini di mock dengan bentuk JSON **persis** seperti di bawah, lalu salin bagian ini ke `docs/FE-NEEDS.md` dengan judul "Assignment 2: endpoint yang dibutuhkan FE". Hanya role `buyer` yang memakai fitur ini; akun `store` tidak melihat menunya.
+### Kebutuhan backend berikutnya (belum diimplementasikan)
 
-| Method | Path                                                  | Body                     | Response                                                                                                                                           |
-| ------ | ----------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/users?q=`                                           | –                        | `{items:[{id, username, has_keypair, fingerprint}]}` (tanpa diri sendiri, tanpa data pribadi)                                                      |
-| POST   | `/access-requests`                                    | `{owner_user_id, note?}` | `{id, status:"menunggu"}`                                                                                                                          |
-| GET    | `/access-requests?box=incoming\|outgoing`             | –                        | `{items:[AccessRequest]}`                                                                                                                          |
-| GET    | `/access-requests/{id}`                               | –                        | `AccessRequest`                                                                                                                                    |
-| POST   | `/access-requests/{id}/approve`                       | –                        | `{id, status:"disetujui", key_blob, key_fingerprint, signed}` **key_blob hanya dikembalikan sekali**                                               |
-| POST   | `/access-requests/{id}/reject`                        | `{reason?}`              | `{id, status:"ditolak"}`                                                                                                                           |
-| POST   | `/access-requests/{id}/redeem`                        | `{key_blob}`             | `{id, status:"terbuka"}` atau error (lihat kode di bawah)                                                                                          |
-| POST   | `/access-requests/{id}/revoke`                        | –                        | `{id, status:"dicabut"}` (oleh B)                                                                                                                  |
-| GET    | `/access-requests/{id}/data?alg=aes`                  | –                        | `{owner:{id, username}, profile:{...sama seperti GET /profile}, id_card_file_id, files:[...sama seperti GET /files]}` hanya kalau status `terbuka` |
-| GET    | `/access-requests/{id}/files/{file_id}/download?alg=` | –                        | file biner (media/unduhan)                                                                                                                         |
-| GET    | `/access-requests/{id}/events`                        | –                        | `{items:[AccessEvent]}` urut waktu                                                                                                                 |
+- Role `admin` untuk pihak yang memeriksa lalu lintas berbagi data, dengan otorisasi terpisah dari pembeli/toko. Jangan memberikan akses plaintext atau material kunci kepada admin.
+- `GET /admin/access-requests`: daftar semua permintaan dengan metadata peserta, cakupan, status, waktu keputusan, masa berlaku, dan status penebusan. Usulan respons `{items: [AccessRequest]}` mengikuti objek permintaan kontrak aktif, dengan pagination bila diperlukan.
+- `GET /admin/access-requests/{id}/events`: usulan respons `{items: [AccessEvent]}`, urut waktu. Setiap event memiliki bentuk berikut:
 
-```jsonc
-// AccessRequest
+```json
 {
-  "id": "a3f9c2",                       // string pendek
-  "requester": {"id": 1, "username": "dzaky", "fingerprint": "91:c0:..."},
-  "owner":     {"id": 2, "username": "yae",   "fingerprint": "4b:e2:..."},
-  "status": "menunggu",                 // menunggu | disetujui | ditolak | terbuka | dicabut
-  "note": "Untuk verifikasi klaim bersama",
-  "signed": true,                       // apakah key blob ditandatangani B
-  "key_fingerprint": "7f:3a:...:e1",    // SHA-256 dari K, BUKAN K-nya; null sebelum disetujui
-  "created_at": "2026-11-13T14:02:11+07:00",
-  "approved_at": null, "opened_at": null
-}
-
-// AccessEvent (dipakai halaman log)
-{
-  "at": "2026-11-13T14:05:40.121+07:00",
-  "phase": "Generate K",                // Request | Approve | Generate K | Encrypt | Sign | Kirim (WA) | Verify | Decrypt | Open
-  "actor": "server",                    // A | B | server | -
-  "op": "generate_key",                 // request_access | approve | reject | generate_key | encrypt_data | store_key | encrypt_key | sign | export_blob | out_of_band | verify_signature | decrypt_key | key_hygiene | open_data | done | abort | revoke
-  "message": "kunci sesi dibuat  AES-256",
-  "detail": {"alg": "AES-256", "fp": "7f:3a:...:e1"},   // bebas, hanya data tidak rahasia
-  "duration_ms": 0.4,                   // null kalau tidak relevan
-  "result": null                        // null | valid | match | ok | invalid
+  "at": "2026-11-30T10:05:40.121+07:00",
+  "phase": "Generate K",
+  "actor": "server",
+  "op": "generate_key",
+  "message": "Kunci berbagi dibuat · AES-256",
+  "detail": {"alg": "AES-256", "fingerprint": "sha256 fingerprint saja"},
+  "duration_ms": 0.4,
+  "result": null
 }
 ```
 
-Error `redeem` memakai `{"detail": "...", "code": "..."}` dengan status 400:
+Fase: `Request`, `Approve`, `Generate K`, `Encrypt`, `Kirim (WA)`, `Decrypt`, `Open`. `result` boleh null atau penanda hasil (misalnya `match`, `ok`, `invalid`). Durasi null jika tidak tersedia. `at` adalah waktu kejadian sebenarnya; FE tidak akan mengarang waktu penebusan/pencabutan yang tidak disediakan API.
 
-- `bad_format` "Teks kunci tidak dikenali. Pastikan disalin utuh."
-- `bad_signature` "Tanda tangan tidak valid. Teks diubah atau bukan dari pemilik data." (hanya kalau `signed`)
-- `wrong_recipient` "Kunci ini dibungkus untuk akun lain."
-- `tampered` "Teks kunci rusak atau sudah diubah." (dekripsi RSA-OAEP gagal)
+`detail` **hanya metadata tidak rahasia**, misalnya algoritma, fingerprint, jumlah/ukuran item. Jangan sertakan nilai kunci berbagi, private key, password, plaintext profil/dokumen, atau access_code. Event/daftar admin juga tidak boleh membocorkan metadata kepada peran lain. Pengiriman WA/email terjadi di luar aplikasi, sehingga event kirim hanya dapat menunjukkan ekspor/aksi yang benar-benar diamati server.
 
-Format `key_blob` diperlakukan FE sebagai string buram. Di mock gunakan bentuk `AWAN1.<base64url(json)>.<base64url(sig)>` supaya terlihat realistis dan bisa "dirusak" untuk demo.
+Saat ini komponen `components/access_log.html` + `js/access-log.js` memakai timeline ringkasan dari respons permintaan. Keduanya dapat digunakan ulang pada halaman admin ketika role dan endpoint tersedia. FE tidak membuat role admin dan tidak memanggil endpoint admin/event yang belum tersedia.
 
+### Batas metadata yang tersedia
 
-Aturan otorisasi: hanya buyer; daftar sesuai sesi; detail/log hanya peserta; approve/reject/revoke hanya pemilik; redeem/data/media hanya peminta. Data/media membutuhkan status terbuka, dan pencabutan harus memblokir permintaan berikutnya. Error menggunakan code pada level teratas bersama detail. Media diambil dengan credentials same-origin; 401 tetap mengarahkan ke /masuk. Jangan kirim key_blob pada GET detail/log; approve hanya sekali.
+API permintaan tidak menyediakan timestamp penebusan/pencabutan, fingerprint kunci berbagi, atau durasi operasi kripto. Timeline saat ini menandai waktu yang tidak diketahui dengan “–” dan tidak menampilkan durasi. Fingerprint peminta diperoleh secara resmi melalui respons approve/code dan ditampilkan pada dialog kode akses.
+
+### Catatan integrasi backend
+
+Hasil pengujian integrasi dan hambatan yang benar-benar ditemukan dicatat di FE-NOTES.md. Tidak ada perubahan backend yang dilakukan frontend.

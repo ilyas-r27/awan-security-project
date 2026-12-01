@@ -86,3 +86,8 @@ def akses_detail(request: Request, request_id: int):
 @router.get("/akses/{request_id}/data")
 def akses_data(request: Request, request_id: int):
     return render(request, "akses_detail", active="akses", request_id=request_id, data_view=True)
+
+
+@router.get("/verifikasi")
+def verifikasi(request: Request):
+    return render(request, "verifikasi", active="verifikasi")

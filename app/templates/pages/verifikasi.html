@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "components/top_bar.html" import account_menu %}
+{% block title %}Verifikasi PDF{% endblock %}
+{% block body %}
+<div class="app">
+<header class="topbar">
+  <a class="topbar-logo" href="/" data-session-home aria-label="Beranda"><img src="/static/img/logo.svg" alt="Awan"></a>
+  <div class="crumbs"><span>Awan</span><span class="sep">/</span><span data-me="username"></span></div>
+  <nav class="topbar-tabs" aria-label="Navigasi verifikasi"><a class="topbar-tab" href="/" data-session-home>Beranda</a><a class="topbar-tab is-active" href="/verifikasi" aria-current="page">Verifikasi PDF</a></nav>
+  <div class="topbar-right">{{ account_menu() }}</div>
+</header>
+<main class="main"><div class="content verify-content" id="page">
+  <div class="page-head"><div><h1 class="page-title">Verifikasi tanda tangan PDF</h1><p class="desc">Periksa penanda tangan dan keutuhan dokumen menggunakan hasil verifikasi server.</p></div></div>
+  <section class="panel"><div class="panel-body">
+    <form id="verify-form" class="verify-form">
+      <label class="dropzone verify-drop" id="verify-drop" for="verify-file">
+        <span class="dz-icon"><i data-lucide="file-check-2"></i></span>
+        <strong>Pilih atau tarik PDF ke sini</strong><span class="desc" id="verify-help">Satu file PDF, maksimal 20 MB.</span>
+        <input type="file" id="verify-file" name="file" accept=".pdf,application/pdf" aria-describedby="verify-help">
+      </label>
+      <div class="verify-selected" id="verify-selected" hidden></div>
+      <div class="form-alert" id="verify-error" role="alert" hidden></div>
+      <div class="verify-actions"><button class="btn btn-primary btn-lg" type="submit" id="verify-submit" disabled>Verifikasi</button><button class="btn" type="button" id="verify-clear" hidden>Ganti file</button></div>
+    </form>
+    <p class="desc" style="margin-top:16px">Unduh PDF dari Detail paket, ubah isinya (misalnya edit teks atau tambahkan anotasi), lalu verifikasi lagi di sini.</p>
+  </div></section>
+  <div class="verify-result" id="verify-result" aria-live="polite" aria-atomic="true"></div>
+</div></main>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/signature-ui.js" defer></script><script src="/static/js/pages/verifikasi.js" defer></script>{% endblock %}

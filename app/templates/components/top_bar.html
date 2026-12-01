@@ -27,6 +27,7 @@
   {%- if kind == "store" %}
   <nav class="topbar-tabs" aria-label="Navigasi toko">
     <a class="topbar-tab{% if active == 'klaim' %} is-active{% endif %}" href="/toko"><i data-lucide="inbox"></i>Klaim masuk</a>
+    <a class="topbar-tab{% if active == 'verifikasi' %} is-active{% endif %}" href="/verifikasi"><i data-lucide="badge-check"></i>Verifikasi PDF</a>
   </nav>
   {%- endif %}
   <div class="topbar-right">{{ account_menu() }}</div>

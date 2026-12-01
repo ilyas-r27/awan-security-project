@@ -18,6 +18,7 @@
     <div class="sidebar-group">
       <span class="label">Enkripsi</span>
       <a class="sidebar-link" href="#mode-demo">Mode demo</a>
+      <a class="sidebar-link" href="#tanda-tangan">Tanda tangan digital</a>
     </div>
   </aside>
   <main class="main">
@@ -82,6 +83,11 @@
         {% endcall %}
       </section>
 
+      <section class="section section-anchor signature-certificate" id="tanda-tangan">
+        <div class="section-head"><h2 class="section-title">Tanda tangan digital</h2></div>
+        <div class="panel"><div class="panel-body" id="certificate-panel" aria-live="polite"><span class="skeleton skeleton-text"></span><span class="skeleton skeleton-text"></span></div></div>
+      </section>
+
       <section class="section section-anchor" id="mode-demo">
         <div class="section-head"><h2 class="section-title">Mode demo</h2><span class="label">Untuk presentasi</span></div>
         {% call panel(body=False) %}
@@ -98,4 +104,4 @@
   </main>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/pages/profil.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/js/signature-ui.js" defer></script><script src="/static/js/pages/profil.js" defer></script>{% endblock %}

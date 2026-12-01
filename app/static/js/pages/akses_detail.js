@@ -6,7 +6,7 @@
     var request = await api.get(base), tab = "summary", timer = null, disposed = false, refreshJob = null;
     var simulation = api.mock && new URLSearchParams(location.search).has("scenario"), player = null;
     var log = new AccessLog($("[data-access-log]"), request), algorithm = "aes", generation = 0, urls = [];
-    function clearViewer() { generation++; urls.forEach(function (url) { URL.revokeObjectURL(url); }); urls = []; $("#shared-viewer").onclick = null; $("#shared-viewer").replaceChildren(); }
+    function clearViewer() { SignatureUI.unmount($("#shared-viewer")); generation++; urls.forEach(function (url) { URL.revokeObjectURL(url); }); urls = []; $("#shared-viewer").onclick = null; $("#shared-viewer").replaceChildren(); }
     function renderSummary() {
       var owner = request.owner.id === me.id, requester = request.requester.id === me.id;
       $("#detail-status").innerHTML = AccessUI.badge(request);
@@ -46,9 +46,10 @@
         $("#shared-alg").onchange = function (e) { algorithm = e.target.value; viewer(); };
         var documents = data.files.filter(function (f) { return f.category === "document"; });
         var cards = data.files.filter(function (f) { return f.category === "id_card"; });
-        function fileRow(file) { return App.fileRow(file,'<button class="btn" data-download="' + file.id + '">Unduh</button>'); }
+        function fileRow(file) { return App.fileRow(file,'<button class="btn" data-download="' + file.id + '">Unduh</button>', SignatureUI.placeholder(file,base + "/files/" + file.id + "/signature")); }
         if ($("#shared-documents")) $("#shared-documents").innerHTML = documents.length ? documents.map(fileRow).join("") : '<p class="panel-body desc">Belum ada dokumen dalam snapshot.</p>';
         if ($("#shared-ktp")) $("#shared-ktp").innerHTML = cards.length ? cards.map(function (f) { return '<div data-card="' + f.id + '"><span class="skeleton skeleton-text"></span></div>' + fileRow(f); }).join("") : '<p class="desc">Belum ada foto KTP dalam snapshot.</p>';
+        SignatureUI.mount(holder);
         holder.onclick = async function (e) {
           var btn = e.target.closest("[data-download]"); if (!btn || btn.disabled) return;
           var file = data.files.find(function (f) { return f.id === +btn.dataset.download; }); if (!file) return;

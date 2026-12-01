@@ -17,9 +17,11 @@
         App.fileRow(video, '<a class="btn" href="' + e(api.fileUrl(video, "aes")) + '" download="' + e(video.name) + '"><i data-lucide="download"></i>Unduh</a>')
       : App.thumb(true) + '<div class="file-row"><span class="muted">Pembeli tidak menyertakan video.</span></div>';
 
+    SignatureUI.unmount($("docs"));
     var docs = c.files.filter(function (f) { return f.category === "document"; });
     $("docs").innerHTML = docs.length ? docs.map(function (f) {
-      return App.fileRow(f, '<a class="btn" href="' + e(api.fileUrl(f, "aes")) + '" download="' + e(f.name) + '"><i data-lucide="download"></i>Unduh</a>');
+      return App.fileRow(f, '<a class="btn" href="' + e(api.fileUrl(f, "aes")) + '" download="' + e(f.name) + '"><i data-lucide="download"></i>Unduh</a>',
+        SignatureUI.placeholder(f, "/files/" + f.id + "/signature"));
     }).join("") : '<div class="file-row"><span class="muted">Tidak ada dokumen.</span></div>';
 
     $("buyer").innerHTML =
@@ -41,6 +43,7 @@
     var pre = document.querySelector('input[name="decision"][value="' + (c.status === "diterima" || c.status === "ditolak" ? c.status : "") + '"]');
     if (pre) pre.checked = true;
     App.icons();
+    SignatureUI.mount($("docs"));
   }
 
   App.page("store", async function () {

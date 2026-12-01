@@ -100,6 +100,14 @@
     });
   }
 
+  async function realPostRaw(path, body, contentType) {
+    var response;
+    try { response = await fetch(path, {method:"POST", credentials:"same-origin", headers:{"Content-Type":contentType || "application/octet-stream", Accept:"application/json"}, body:body}); }
+    catch (e) { throw new ApiError(0, "Tidak bisa terhubung ke server. Cek koneksi lalu coba lagi."); }
+    var data = null; try { data = await response.json(); } catch (e) { /* pesan default */ }
+    return finish(response.status,data,path);
+  }
+
   // ---------- mode mock ----------
   var DELAY = 300;
   var STATE_KEY = "awanMockState";
@@ -129,7 +137,7 @@
     var raw = ssGet(STATE_KEY);
     if (raw) { try { state = JSON.parse(raw); } catch (e) { state = null; } }
     if (!state) {
-      var names = ["auth-me", "auth-me-store", "profile", "packages", "package-3", "files", "stats", "stores", "claims", "claim-5", "access-requests"];
+      var names = ["auth-me", "auth-me-store", "profile", "packages", "package-3", "files", "stats", "stores", "claims", "claim-5", "access-requests", "signatures", "certificates"];
       var all = await Promise.all(names.map(loadJson));
       var j = {}; names.forEach(function (n, i) { j[n] = all[i]; });
       var claimDetails = { 5: j["claim-5"] };
@@ -163,6 +171,9 @@
         stores: j.stores,
         claims: j.claims.items,
         claimDetails: claimDetails,
+        signatureResults: Object.fromEntries(j.signatures.items.map(function (v) { return [v.file_id,v]; })),
+        mockCertificates: j.certificates,
+        fileOwners: Object.fromEntries(j.files.items.map(function (f) { return [f.id,1]; })),
         accessVersion: 3,
         accessRequests: j["access-requests"].items,
         accessFingerprints: {},
@@ -190,6 +201,18 @@
       if (!state.accessFingerprints[r.requester.id]) state.accessFingerprints[r.requester.id] = fingerprint();
       expire(r);
     });
+    if (!state.signatureResults) {
+      var signatureSeeds = await Promise.all(["signatures", "certificates", "files"].map(loadJson));
+      state.signatureResults = Object.fromEntries(signatureSeeds[0].items.map(function (v) { return [v.file_id,v]; }));
+      state.mockCertificates = signatureSeeds[1];
+      [18,19].forEach(function (id) {
+        if (!state.files.some(function (f) { return f.id === id; })) state.files.push(signatureSeeds[2].items.find(function (f) { return f.id === id; }));
+      });
+      if (state.claimDetails[5]) [18,19].forEach(function (id) {
+        if (!state.claimDetails[5].files.some(function (f) { return f.id === id; })) state.claimDetails[5].files.push(clone(state.files.find(function (f) { return f.id === id; })));
+      });
+    }
+    state.fileOwners = state.fileOwners || Object.fromEntries(state.files.map(function (f) { return [f.id,1]; }));
     var as = params.get("as");
     if (as) {
       var selected = mockBuyers.find(function (u) { return u.username === as; });
@@ -267,7 +290,53 @@
     return data;
   }
 
+  function signatureResult(fileId, signed, valid, signerUser) {
+    var username = signerUser.username, cert = state.mockCertificates[username] || state.mockCertificates.dzaky;
+    var signer = signed ? {user_id:signerUser.id, username:username, common_name:username} : null;
+    var at = signed ? nowIso() : null;
+    return {file_id:fileId, signed:signed, valid:signed && valid, algorithm:"RSA-2048 SHA-256 (PAdES)", message:!signed ? "PDF ini belum ditandatangani" : valid ? "Tanda tangan valid. Dokumen tidak berubah sejak ditandatangani " + username : "Tanda tangan tidak valid: isi dokumen sudah diubah setelah ditandatangani", signer:signer, signed_at:at, signatures:signed ? [{signer:signer, signed_at:at, intact:valid, trusted:true, covers_whole_file:true, certificate_fingerprint:cert.fingerprint}] : []};
+  }
+  function canReadSignature(id) {
+    if (state.role === "buyer" && state.fileOwners[id] === me().id) return true;
+    return state.role === "store" && Object.values(state.claimDetails).some(function (c) { return c.store.id === me().id && c.files.some(function (f) { return f.id === id; }); });
+  }
+
   var routes = [
+    ["GET", /^\/files\/(\d+)\/signature$/, function (m) {
+      var id = +m[1], file = state.files.find(function (f) { return f.id === id; });
+      if (!file || !canReadSignature(id)) return err(404,"File tidak ditemukan");
+      if (file.mime_type !== "application/pdf") return err(400,"Hanya file PDF yang punya tanda tangan digital");
+      return ok(state.signatureResults[id] || signatureResult(id,false,false,me()));
+    }],
+    ["POST", /^\/files\/(\d+)\/sign$/, function (m) {
+      var id = +m[1], file = state.files.find(function (f) { return f.id === id; });
+      if (state.role !== "buyer") return err(403,"Akses tidak diizinkan");
+      if (!file || state.fileOwners[id] !== me().id) return err(404,"File tidak ditemukan");
+      if (file.mime_type !== "application/pdf") return err(400,"Hanya file PDF yang bisa ditandatangani");
+      var current = state.signatureResults[id];
+      if (current && current.valid && current.signer.user_id === me().id) return err(400,"PDF ini sudah kamu tandatangani");
+      state.signatureResults[id] = signatureResult(id,true,true,me());
+      return ok(state.signatureResults[id]);
+    }],
+    ["GET", /^\/access-requests\/(\d+)\/files\/(\d+)\/signature$/, async function (m) {
+      var r = accessRequest(m[1]), id = +m[2];
+      if (!participant(r) || r.requester.id !== me().id) return err(404,"Permintaan tidak ditemukan");
+      var failure = requireActive(r); if (failure) return failure;
+      if (!r.redeemed) return err(400,"Tempelkan kode akses dari pemilik terlebih dahulu");
+      var data = await sharedData(r), file = data.files.find(function (f) { return f.id === id; });
+      if (!file) return err(404,"File tidak ditemukan");
+      if (file.mime_type !== "application/pdf") return err(400,"Hanya file PDF yang punya tanda tangan digital");
+      return ok(state.signatureResults[id] || signatureResult(id,false,false,r.owner));
+    }],
+    ["POST", /^\/signatures\/verify$/, function (m, body) {
+      if (body.size > 20 * 1024 * 1024) return err(413,"Ukuran PDF maksimal 20 MB");
+      if (body.header !== "%PDF-") return err(400,"File bukan PDF yang bisa dibaca");
+      return ok(signatureResult(null,true,!/ubah/i.test(body.name || ""),me()));
+    }],
+    ["GET", /^\/signatures\/certificate$/, function () {
+      return ok(state.mockCertificates[me().username] || state.mockCertificates.dzaky);
+    }],
+
     ["GET", /^\/access-requests$/, function (m, body, q) {
       var box = q.get("box") || "incoming";
       if (!["incoming", "outgoing"].includes(box)) return err(400, "Input tidak valid: box");
@@ -502,6 +571,8 @@
       mime_type: file.type || "application/octet-stream", size_bytes: size, created_at: nowIso(), algorithms: ["aes", "rc4", "des"]
     };
     state.files.push(f);
+    state.fileOwners[f.id] = me().id;
+    if (f.mime_type === "application/pdf") state.signatureResults[f.id] = signatureResult(f.id,true,true,me());
     if (category === "id_card") {
       var old = state.profile.id_card_file_id;
       state.files = state.files.filter(function (x) { return !(x.category === "id_card" && x.id === old); });
@@ -543,6 +614,17 @@
   window.api = {
     mock: MOCK,
     sharedFile: sharedFile,
+    postRaw: async function (path, blob, contentType) {
+      if (!MOCK) return realPostRaw(path,blob,contentType);
+      var header = blob.size <= 20 * 1024 * 1024 ? await blob.slice(0,5).text() : "";
+      return mockRequest("POST",path,{name:blob.name || "", size:blob.size, header:header});
+    },
+    certificateUrl: function () {
+      if (!MOCK) return "/signatures/certificate.cer";
+      var username = state && me().username;
+      if (!["dzaky","budi","citra","ari","bisma","elektra"].includes(username)) username = "dzaky";
+      return "/static/mock/certificates/" + username + ".cer";
+    },
     get: function (path, opts) { return request("GET", path, undefined, opts); },
     post: function (path, body) { return request("POST", path, body === undefined ? {} : body); },
     put: function (path, body) { return request("PUT", path, body); },

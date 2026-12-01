@@ -73,3 +73,11 @@ API permintaan tidak menyediakan timestamp penebusan/pencabutan, fingerprint kun
 ### Catatan integrasi backend
 
 Hasil pengujian integrasi dan hambatan yang benar-benar ditemukan dicatat di FE-NOTES.md. Tidak ada perubahan backend yang dilakukan frontend.
+
+## Assignment 3: integrasi PDF dan kebutuhan demo
+
+Frontend memakai kontrak Assignment 3 yang sudah ada pada docs/api-contract.md: status/sign file, signature access-scoped, verifikasi body PDF mentah, metadata sertifikat, dan unduhan .cer. Tidak membutuhkan perubahan bentuk JSON atau endpoint tambahan untuk fitur yang dikerjakan. Message/detail server dipertahankan apa adanya; validitas tidak dihitung ulang oleh FE.
+
+Tidak ada backend blocker pada pengujian yang dicatat di FE-NOTES.md. Satu kebutuhan persiapan demo: `seed_akses.py` membuat PDF sebagai dokumen tanpa package_id dan tidak menyiapkan paket unboxing. Untuk langsung membuka PDF contoh pada Detail paket, tim BE dapat menambahkan fixture paket yang berisi PDF, termasuk satu PDF legacy unsigned jika ingin mendemokan POST sign. Alternatif yang sudah tersedia adalah membuat paket dan mengupload PDF melalui UI. FE tidak mengaitkan ulang dokumen ke paket secara otomatis dan tidak mengubah script seed.
+
+Impor sertifikat di Adobe merupakan langkah pada perangkat pengguna; FE menyediakan public certificate .cer dan petunjuk, tanpa mengubah trust store atau mengirim private key.

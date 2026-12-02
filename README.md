@@ -368,17 +368,47 @@ These are deliberate trade-offs or things we did not have time for. Be ready to 
 
 A buyer can ask to see another buyer's private data (profile, ID card photo, documents). Nothing is shared until the owner approves and the requester pastes an access code that was sent outside the app.
 
+**In one sentence:** the owner's data is locked with a random share key, the share key is locked with the requester's public key (that is the access code), and only the requester's private key can unlock it.
+
+### 12.1 The flow
+
+```mermaid
+sequenceDiagram
+    actor Budi as Budi (requester)
+    participant S as Awan server
+    actor Dzaky as Dzaky (owner)
+
+    Budi->>S: Request dzaky's data (profile / ID card / documents)
+    Note over S: make sure Budi has an RSA key pair
+    S-->>Dzaky: Incoming request
+    Dzaky->>S: Approve (valid for 7 days)
+    Note over S: create random share key (AES-256)<br/>lock dzaky's data with the share key<br/>lock the share key with Budi's PUBLIC key = access code
+    S-->>Dzaky: Access code
+    Dzaky-->>Budi: Send access code by WhatsApp / email (outside the app)
+    Budi->>S: Paste access code
+    Note over S: unlock the code with Budi's PRIVATE key<br/>= share key, then unlock dzaky's data
+    S-->>Budi: Dzaky's profile and files
 ```
-budi  -> asks to see dzaky's data (ticks profile / ID card / documents)
-dzaky -> approves; the server creates a random AES-256 share key on dzaky's behalf
-           - a snapshot of the profile + file list is encrypted with the share key
-           - each shared file's keys are re-wrapped with the share key (AES-GCM)
-           - the share key is stored wrapped with dzaky's AES key, never in plaintext
-           - the share key is encrypted with budi's RSA-2048 public key (OAEP-SHA256) = access code
-dzaky -> sends the access code to budi by WhatsApp / email
-budi  -> pastes the code; the server opens it with budi's private key, checks it, and
-         stores the share key wrapped with budi's AES key so he does not paste it again
+
+### 12.2 Which key locks what
+
+```mermaid
+flowchart LR
+    DATA[Dzaky's data<br/>profile + file keys] -->|locked with| SK[Share key<br/>AES-256, random]
+    SK -->|locked with<br/>Budi's PUBLIC key| CODE[Access code<br/>sent by WhatsApp]
+    CODE -->|opened with<br/>Budi's PRIVATE key| SK2[Share key]
+    SK2 -->|opens| DATA2[Dzaky's data]
 ```
+
+| Key | Used for | Where it lives |
+| --- | --- | --- |
+| Share key (AES-256) | Locks the shared data | Stored only wrapped (AES-GCM) with dzaky's key, and with budi's key after he pastes the code |
+| Budi's public key (RSA-2048) | Locks the share key into the access code | `user_keypairs`, public |
+| Budi's private key (RSA-2048) | Opens the access code | `user_keypairs`, wrapped with budi's AES key |
+
+Why it is safe: someone who intercepts the WhatsApp message only gets the access code, which is useless without budi's private key. Pasting it into another account fails with "Kode akses tidak valid".
+
+### 12.3 Details
 
 Access lasts 7 days by default (1 to 30, chosen on approval) and the owner can revoke it. On expiry or revocation every copy of the share key and the re-wrapped file keys are deleted. The RSA key pairs come from `app/crypto/rsa.py` and `app/services/keypairs.py`; the flow lives in `app/services/access.py`; endpoints are listed in `docs/api-contract.md`.
 
@@ -395,16 +425,48 @@ This creates buyers `budi` and `citra` and sample data for `dzaky` (dummy profil
 
 Every PDF a buyer uploads is signed with the owner's RSA private key before it is encrypted, and the app can verify the signature later.
 
+**In one sentence:** the PDF's hash is locked with the owner's private key and stored inside the PDF; to verify, the app opens it with the owner's public key and compares it with a fresh hash of the PDF.
+
+### 13.1 Signing (on upload)
+
+```mermaid
+flowchart LR
+    UP[Uploaded PDF<br/>kept in memory] --> H[SHA-256 hash<br/>of the PDF]
+    H -->|locked with owner's<br/>PRIVATE key| SIG[Signature<br/>256 bytes]
+    SIG --> EMB[Signed PDF<br/>signature + certificate<br/>embedded in the file]
+    EMB --> ENC[Encrypted with<br/>AES, RC4, DES as usual]
 ```
-upload PDF -> kept in memory (max 20 MB, never written to disk in plaintext)
-           -> the owner's RSA-2048 key pair is created if it does not exist yet
-           -> a self-signed X.509 certificate (CN = username) is created once for that key
-           -> pyHanko embeds a PAdES signature (SHA-256 hash, RSA signature) in the PDF
-           -> the signed PDF is encrypted with AES, RC4 and DES as usual
-verify     -> the PDF is decrypted in memory and pyHanko checks the embedded signature:
-              is the hash still correct (not modified), and does the certificate's public key
-              belong to an Awan user (only certificates stored by the server are trusted)
+
+If the owner has no RSA key pair yet, one is created first, together with a self-signed X.509 certificate (CN = username).
+
+### 13.2 Verifying
+
+```mermaid
+flowchart TB
+    PDF[Signed PDF] --> H1[Hash the PDF now]
+    PDF --> SIG[Signature stored in the PDF]
+    SIG -->|opened with owner's<br/>PUBLIC key| H2[Hash from signing time]
+    H1 --> CMP{Same?}
+    H2 --> CMP
+    CMP -->|yes| OK[Valid<br/>not modified, signed by the owner]
+    CMP -->|no| BAD[Not valid<br/>the PDF was changed]
 ```
+
+Changing even one byte of the PDF changes its hash, so the signature no longer matches. The signature itself does not change when the file is edited; a new valid signature needs the owner's private key. Each file has its own signature, because each file has a different hash.
+
+### 13.3 What is inside the PDF
+
+Open a signed PDF in a text editor and search for `/Type /Sig`:
+
+```
+/Contents <3082...0000>        <- the signature: certificate + hash + RSA signature (hex)
+/ByteRange [0 1130 8214 715]   <- the parts of the file that are protected (everything except /Contents)
+/SubFilter /ETSI.CAdES.detached <- PAdES standard, readable by Adobe
+/M (D:20261130165419+07'00')   <- signing time
+/Name (dzaky)                  <- signer
+```
+
+### 13.4 Details
 
 Because the signature lives inside the PDF, a downloaded file can also be opened in Adobe Acrobat, which shows the signature in its Signatures panel. Adobe reports the document as unmodified but the signer as unknown, because the certificate is self-signed. To make Adobe show it as fully trusted, download the certificate from `GET /signatures/certificate.cer` and add it in Acrobat under *Preferences > Signatures > Identities & Trusted Certificates > Trusted Certificates > Import*.
 

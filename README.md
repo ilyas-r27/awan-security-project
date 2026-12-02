@@ -466,7 +466,23 @@ Open a signed PDF in a text editor and search for `/Type /Sig`:
 /Name (dzaky)                  <- signer
 ```
 
-### 13.4 Details
+### 13.4 What we wrote ourselves and what comes from libraries
+
+The assignment allows libraries for reading and writing PDFs, key pairs, hashing and encryption, but the signing and verification logic must be our own. `app/crypto/pdfsign.py` is split that way:
+
+| Step | Ours | Library used only for |
+| --- | --- | --- |
+| Add an empty signature field with a fixed-size `/Contents` placeholder | ✔ | pyHanko writes the PDF objects |
+| Compute `/ByteRange` (the whole file except the placeholder) and patch it in | ✔ | |
+| Hash the ByteRange | ✔ | `hashlib` SHA-256 |
+| Build the signed attributes (content type, document hash, certificate hash) and the CMS structure | ✔ | `asn1crypto` DER encoding |
+| Sign the attributes with the owner's private key | ✔ | PyCryptodome RSA PKCS#1 v1.5 |
+| Write the signature as hex into the placeholder without moving any byte | ✔ | |
+| Verify: check ByteRange, recompute the hash, compare with the signed hash, check the RSA signature, check the certificate is bound to the signature and belongs to an Awan user, check nothing was appended after signing | ✔ | pyHanko reads the PDF objects; `hashlib`; PyCryptodome |
+
+The tests use pyHanko's own validator as an independent third-party verifier (a stand-in for Adobe) to show the format is standard, and check that `pdfsign.py` never imports pyHanko's signer or validator.
+
+### 13.5 Details
 
 Because the signature lives inside the PDF, a downloaded file can also be opened in Adobe Acrobat, which shows the signature in its Signatures panel. Adobe reports the document as unmodified but the signer as unknown, because the certificate is self-signed. To make Adobe show it as fully trusted, download the certificate from `GET /signatures/certificate.cer` and add it in Acrobat under *Preferences > Signatures > Identities & Trusted Certificates > Trusted Certificates > Import*.
 

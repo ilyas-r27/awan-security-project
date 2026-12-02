@@ -270,7 +270,8 @@ Keputusan (dari Yae, 2026-11-30):
 - PDF ditandatangani **otomatis saat upload**, plus `POST /files/{id}/sign` untuk PDF lama. PDF rusak/berpassword tetap disimpan tanpa tanda tangan.
 - **Pengecualian streaming**: PDF (maks. 20 MB) ditampung utuh di RAM untuk ditandatangani sebelum dienkripsi. Tetap tidak ada plaintext di disk.
 - Verifikasi boleh oleh pemilik, toko yang punya `file_keys` lewat klaim, dan peminta Assignment 2. Selain itu 404. `POST /signatures/verify` untuk PDF mentah yang diunggah user login.
-- PAdES via pyHanko (RSA-2048 + SHA-256), sertifikat X.509 self-signed per user (`user_certificates`, data publik). Hanya sertifikat yang tersimpan di server yang dipercaya.
+- PAdES (RSA-2048 + SHA-256), sertifikat X.509 self-signed per user (`user_certificates`, data publik). Hanya sertifikat yang tersimpan di server yang dipercaya.
+- Aturan tugas: library boleh untuk baca/tulis PDF, key pair, hash, dan enkripsi; **logika sign dan verify harus milik sendiri**. pyHanko hanya menulis/membaca objek PDF; ByteRange, hash, CMS, tanda tangan RSA (PyCryptodome), dan seluruh pemeriksaan verifikasi ada di `app/crypto/pdfsign.py`. Jangan pakai `pyhanko.sign.signers` atau `pyhanko.sign.validation` di kode aplikasi (ada test yang mengeceknya).
 - Menandatangani PDF lama: kunci file tetap, IV/nonce dan file ciphertext baru, sehingga bungkus untuk toko dan peminta tetap berlaku.
 
 ## Urutan kerja

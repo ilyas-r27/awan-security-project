@@ -29,15 +29,18 @@
       $("player").innerHTML = App.thumb(true);
       $("video-row").innerHTML = '<div class="file-row"><span class="muted">Video paket ini sudah dihapus.</span></div>';
     }
+    SignatureUI.unmount($("docs"));
     var docs = pkg.files.filter(function (f) { return f.category === "document"; });
     $("docs").innerHTML = docs.length
       ? docs.map(function (f) {
           return App.fileRow(f, downloadBtn(f) +
-            '<button type="button" class="btn btn-danger" data-delete="' + f.id + '"><i data-lucide="trash-2"></i>Hapus</button>');
+            '<button type="button" class="btn btn-danger" data-delete="' + f.id + '"><i data-lucide="trash-2"></i>Hapus</button>',
+            SignatureUI.placeholder(f, "/files/" + f.id + "/signature", {owner:true}));
         }).join("")
       : '<div class="file-row"><span class="muted">Belum ada dokumen untuk paket ini.</span></div>';
     App.icons($("video-panel"));
     App.icons($("docs"));
+    SignatureUI.mount($("docs"));
   }
 
   function setAlg(next) {
@@ -145,6 +148,10 @@
     pkg = await api.get("/packages/" + window.PACKAGE_ID);
     renderHeader();
     renderMedia();
+    $("docs").addEventListener("signature:signed", async function () {
+      try { pkg = await api.get("/packages/" + pkg.id); renderMedia(); }
+      catch (err) { App.toast(err.detail, "error"); }
+    });
     $("docs").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-delete]");
       if (b) onDelete(+b.dataset.delete);

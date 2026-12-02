@@ -186,6 +186,8 @@
     return me;
   }
   function fillMe(me) {
+    var mockRole = document.querySelector("[data-mock-role]");
+    if (mockRole) mockRole.textContent = me.role === "store" ? "Lihat sebagai pembeli" : "Lihat sebagai toko";
     if (me.role === "buyer") refreshAccessCount();
     else document.querySelectorAll('.rail-item[href="/akses"]').forEach(function (el) { el.hidden = true; });
     document.querySelectorAll('[data-me="username"]').forEach(function (e) { e.textContent = me.username; });
@@ -265,7 +267,8 @@
       window.location.href = window.location.pathname + "?mock=0";
     });
     bar.querySelector("[data-mock-role]").addEventListener("click", function () {
-      window.location.href = isStore ? "/brankas?role=buyer" : "/toko?role=store";
+      var store = meCache ? meCache.role === "store" : isStore;
+      window.location.href = store ? "/brankas?role=buyer" : "/toko?role=store";
     });
   }
 

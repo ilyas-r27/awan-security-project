@@ -32,6 +32,20 @@
       "name": "slip-gaji-contoh.pdf",
       "mime_type": "application/pdf",
       "size_bytes": 5678
+    },
+    {
+      "id": 18,
+      "category": "document",
+      "name": "laporan-lama.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 2888
+    },
+    {
+      "id": 19,
+      "category": "document",
+      "name": "invoice-ubah.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 2888
     }
   ]
 }

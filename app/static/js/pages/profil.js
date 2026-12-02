@@ -148,6 +148,15 @@
     }, 1200);
   }
 
+  async function loadCertificate() {
+    var holder = $("certificate-panel");
+    try {
+      var cert = await api.get("/signatures/certificate");
+      if (!holder.isConnected) return;
+      holder.innerHTML = '<dl class="signature-kv"><dt>Username</dt><dd>' + App.esc(cert.username) + '</dd><dt>Algoritma</dt><dd class="mono">' + App.esc(cert.algorithm) + '</dd><dt>Fingerprint</dt><dd>' + SignatureUI.fingerprint(cert.fingerprint) + '</dd></dl><a class="btn btn-primary" href="' + App.esc(api.certificateUrl()) + '" download="awan-' + App.esc(cert.username) + '.cer">Unduh sertifikat (.cer)</a><p class="notice">Impor sertifikat ini di Adobe Acrobat (Preferences › Signatures › Identities &amp; Trusted Certificates) supaya tanda tangan terlihat terpercaya. Tanpa itu Adobe menampilkan \'validity unknown\' karena sertifikatnya self-signed.</p>';
+    } catch (err) { holder.innerHTML = '<p class="form-alert" role="alert">' + App.esc(err.detail) + '</p>'; }
+  }
+
   App.page("buyer", async function () {
     if (new URLSearchParams(location.search).get("baru") === "1")
       $("welcome").hidden = false;
@@ -200,6 +209,7 @@
         App.toast(err.detail, "error");
       }
     });
+    loadCertificate();
     await load();
   });
 })();

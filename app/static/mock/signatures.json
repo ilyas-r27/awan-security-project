@@ -1,0 +1,95 @@
+{
+  "items": [
+    {
+      "file_id": 13,
+      "signed": true,
+      "valid": true,
+      "algorithm": "RSA-2048 SHA-256 (PAdES)",
+      "message": "Tanda tangan valid. Dokumen tidak berubah sejak ditandatangani dzaky",
+      "signer": {
+        "user_id": 1,
+        "username": "dzaky",
+        "common_name": "dzaky"
+      },
+      "signed_at": "2026-11-30T16:43:10+07:00",
+      "signatures": [
+        {
+          "signer": {
+            "user_id": 1,
+            "username": "dzaky",
+            "common_name": "dzaky"
+          },
+          "signed_at": "2026-11-30T16:43:10+07:00",
+          "intact": true,
+          "trusted": true,
+          "covers_whole_file": true,
+          "certificate_fingerprint": "e4:73:7f:64:ff:ad:be:de:9f:a0:6c:9c:a4:18:39:38:30:b6:7e:74:c2:af:be:86:37:2d:f2:85:c9:44:02:54"
+        }
+      ]
+    },
+    {
+      "file_id": 16,
+      "signed": true,
+      "valid": true,
+      "algorithm": "RSA-2048 SHA-256 (PAdES)",
+      "message": "Tanda tangan valid. Dokumen tidak berubah sejak ditandatangani dzaky",
+      "signer": {
+        "user_id": 1,
+        "username": "dzaky",
+        "common_name": "dzaky"
+      },
+      "signed_at": "2026-11-30T16:43:10+07:00",
+      "signatures": [
+        {
+          "signer": {
+            "user_id": 1,
+            "username": "dzaky",
+            "common_name": "dzaky"
+          },
+          "signed_at": "2026-11-30T16:43:10+07:00",
+          "intact": true,
+          "trusted": true,
+          "covers_whole_file": true,
+          "certificate_fingerprint": "e4:73:7f:64:ff:ad:be:de:9f:a0:6c:9c:a4:18:39:38:30:b6:7e:74:c2:af:be:86:37:2d:f2:85:c9:44:02:54"
+        }
+      ]
+    },
+    {
+      "file_id": 18,
+      "signed": false,
+      "valid": false,
+      "algorithm": "RSA-2048 SHA-256 (PAdES)",
+      "message": "PDF ini belum ditandatangani",
+      "signer": null,
+      "signed_at": null,
+      "signatures": []
+    },
+    {
+      "file_id": 19,
+      "signed": true,
+      "valid": false,
+      "algorithm": "RSA-2048 SHA-256 (PAdES)",
+      "message": "Tanda tangan tidak valid: isi dokumen sudah diubah setelah ditandatangani",
+      "signer": {
+        "user_id": 1,
+        "username": "dzaky",
+        "common_name": "dzaky"
+      },
+      "signed_at": "2026-11-30T16:43:10+07:00",
+      "signatures": [
+        {
+          "signer": {
+            "user_id": 1,
+            "username": "dzaky",
+            "common_name": "dzaky"
+          },
+          "signed_at": "2026-11-30T16:43:10+07:00",
+          "intact": false,
+          "trusted": true,
+          "covers_whole_file": true,
+          "certificate_fingerprint": "e4:73:7f:64:ff:ad:be:de:9f:a0:6c:9c:a4:18:39:38:30:b6:7e:74:c2:af:be:86:37:2d:f2:85:c9:44:02:54"
+        }
+      ]
+    }
+  ]
+}

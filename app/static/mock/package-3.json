@@ -1,6 +1,83 @@
-{"id": 3, "item_name": "Monitor 24 inci", "store": "Toko Elektra", "order_no": "INV/2026/10/0412", "created_at": "2026-10-11T16:45:00+07:00",
- "files": [
-  {"id": 12, "package_id": 3, "category": "video", "name": "unboxing-monitor.mp4", "mime_type": "video/mp4", "size_bytes": 190601216, "created_at": "2026-10-11T16:45:00+07:00", "algorithms": ["aes","rc4","des"]},
-  {"id": 13, "package_id": 3, "category": "document", "name": "invoice-elektra.pdf", "mime_type": "application/pdf", "size_bytes": 2888, "created_at": "2026-10-11T16:46:00+07:00", "algorithms": ["aes","rc4","des"]},
-  {"id": 14, "package_id": 3, "category": "document", "name": "kronologi.docx", "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "size_bytes": 9858, "created_at": "2026-10-11T16:46:00+07:00", "algorithms": ["aes","rc4","des"]}],
- "claim": {"id": 5, "status": "ditinjau"}}
+{
+  "id": 3,
+  "item_name": "Monitor 24 inci",
+  "store": "Toko Elektra",
+  "order_no": "INV/2026/10/0412",
+  "created_at": "2026-10-11T16:45:00+07:00",
+  "files": [
+    {
+      "id": 12,
+      "package_id": 3,
+      "category": "video",
+      "name": "unboxing-monitor.mp4",
+      "mime_type": "video/mp4",
+      "size_bytes": 190601216,
+      "created_at": "2026-10-11T16:45:00+07:00",
+      "algorithms": [
+        "aes",
+        "rc4",
+        "des"
+      ]
+    },
+    {
+      "id": 13,
+      "package_id": 3,
+      "category": "document",
+      "name": "invoice-elektra.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 2888,
+      "created_at": "2026-10-11T16:46:00+07:00",
+      "algorithms": [
+        "aes",
+        "rc4",
+        "des"
+      ]
+    },
+    {
+      "id": 14,
+      "package_id": 3,
+      "category": "document",
+      "name": "kronologi.docx",
+      "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "size_bytes": 9858,
+      "created_at": "2026-10-11T16:46:00+07:00",
+      "algorithms": [
+        "aes",
+        "rc4",
+        "des"
+      ]
+    },
+    {
+      "id": 18,
+      "package_id": 3,
+      "category": "document",
+      "name": "laporan-lama.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 2888,
+      "created_at": "2026-11-30T16:43:10+07:00",
+      "algorithms": [
+        "aes",
+        "rc4",
+        "des"
+      ]
+    },
+    {
+      "id": 19,
+      "package_id": 3,
+      "category": "document",
+      "name": "invoice-ubah.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 2888,
+      "created_at": "2026-11-30T16:43:10+07:00",
+      "algorithms": [
+        "aes",
+        "rc4",
+        "des"
+      ]
+    }
+  ],
+  "claim": {
+    "id": 5,
+    "status": "ditinjau"
+  }
+}

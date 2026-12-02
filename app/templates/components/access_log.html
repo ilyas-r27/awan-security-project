@@ -1,0 +1,10 @@
+{# Komponen independen; bisa dipakai halaman admin ketika API event tersedia. #}
+<div data-access-log>
+  <div class="page-head access-heading"><div class="row"><span data-log-state class="access-state" aria-hidden="true"></span><h2 class="section-title">Log request #{{ request_id }}</h2></div><span data-log-total class="mono muted" hidden></span></div>
+  <p data-log-status role="status" class="desc"></p>
+  <div class="panel"><header class="panel-header"><h3><i data-lucide="key-round"></i>Detail kunci</h3><span class="desc">Hanya metadata publik</span></header><div class="panel-body" data-log-keys></div></div>
+  <p class="desc log-limit" data-log-limit>Rincian langkah kripto menunggu endpoint event dari backend.</p>
+  <div class="phases-scroll" tabindex="0" aria-label="Kemajuan tujuh fase"><div class="access-phases" data-log-phases></div></div>
+  <div class="log-tools"><button class="btn" data-log-download><i data-lucide="download"></i>Unduh log</button><button class="btn" data-log-copy><i data-lucide="copy"></i>Salin log</button></div>
+  <div class="access-log" data-log-lines aria-live="polite" aria-relevant="additions text"></div>
+</div>

@@ -1,0 +1,137 @@
+{
+  "id": "revoked",
+  "title": "Akses dicabut setelah terbuka",
+  "steps": [
+    {
+      "offset_ms": 0,
+      "phase": "Request",
+      "actor": "A",
+      "op": "request_access",
+      "message": "budi meminta profil, foto KTP, dan dokumen milik dzaky",
+      "detail": {},
+      "duration_ms": null,
+      "result": null
+    },
+    {
+      "offset_ms": 650,
+      "phase": "Approve",
+      "actor": "B",
+      "op": "approve",
+      "message": "Pemilik menyetujui akses selama 7 hari",
+      "detail": {},
+      "duration_ms": null,
+      "result": null
+    },
+    {
+      "offset_ms": 900,
+      "phase": "Generate K",
+      "actor": "server",
+      "op": "generate_key",
+      "message": "Kunci berbagi dibuat · AES-256",
+      "detail": {},
+      "duration_ms": 0.4,
+      "result": null
+    },
+    {
+      "offset_ms": 1050,
+      "phase": "Generate K",
+      "actor": "server",
+      "op": "store_key",
+      "message": "Kunci berbagi disimpan terbungkus AES-256-GCM",
+      "detail": {},
+      "duration_ms": 0.3,
+      "result": null
+    },
+    {
+      "offset_ms": 1300,
+      "phase": "Encrypt",
+      "actor": "server",
+      "op": "encrypt_data",
+      "message": "Snapshot data dienkripsi dengan kunci berbagi AES-256",
+      "detail": {},
+      "duration_ms": 38,
+      "result": null
+    },
+    {
+      "offset_ms": 1500,
+      "phase": "Encrypt",
+      "actor": "server",
+      "op": "encrypt_key",
+      "message": "Kode akses dibungkus untuk peminta · RSA-2048 OAEP-SHA256",
+      "detail": {},
+      "duration_ms": 2.1,
+      "result": null
+    },
+    {
+      "offset_ms": 1750,
+      "phase": "Kirim (WA)",
+      "actor": "-",
+      "op": "out_of_band",
+      "message": "Menunggu peminta menempel kode akses dari WA atau email",
+      "detail": {},
+      "duration_ms": null,
+      "result": null,
+      "wait": true
+    },
+    {
+      "offset_ms": 2050,
+      "phase": "Decrypt",
+      "actor": "server",
+      "op": "decrypt_key",
+      "message": "Kode akses didekripsi · RSA-2048 OAEP-SHA256",
+      "detail": {},
+      "duration_ms": 7.4,
+      "result": "match"
+    },
+    {
+      "offset_ms": 2150,
+      "phase": "Decrypt",
+      "actor": "server",
+      "op": "store_key",
+      "message": "Kunci berbagi disimpan terbungkus AES-256-GCM untuk peminta",
+      "detail": {},
+      "duration_ms": 0.3,
+      "result": null
+    },
+    {
+      "offset_ms": 2300,
+      "phase": "Decrypt",
+      "actor": "server",
+      "op": "key_hygiene",
+      "message": "Material kunci dilepas dari memori setelah dipakai",
+      "detail": {},
+      "duration_ms": null,
+      "result": null
+    },
+    {
+      "offset_ms": 2550,
+      "phase": "Open",
+      "actor": "server",
+      "op": "open_data",
+      "message": "Snapshot profil, foto KTP, dan dokumen dibuka",
+      "detail": {},
+      "duration_ms": 41,
+      "result": null
+    },
+    {
+      "offset_ms": 2700,
+      "phase": "Open",
+      "actor": "server",
+      "op": "done",
+      "message": "Akses data terbuka",
+      "detail": {},
+      "duration_ms": null,
+      "result": "ok"
+    },
+    {
+      "offset_ms": 3350,
+      "phase": "Open",
+      "actor": "B",
+      "op": "revoke",
+      "message": "Akses dicabut pemilik. Data bersama tidak dapat dimuat lagi.",
+      "detail": {},
+      "duration_ms": null,
+      "result": "invalid"
+    }
+  ]
+}

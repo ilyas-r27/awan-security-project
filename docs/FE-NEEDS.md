@@ -35,3 +35,41 @@ Hal yang dibutuhkan halaman FE tapi belum tertulis jelas di kontrak PRD. Usulan 
 - Ada exception handler: request `GET` 404 dengan header `Accept: text/html` (browser membuka URL) di-render sebagai halaman "Data tidak ditemukan". Panggilan `fetch` dari FE memakai `Accept: application/json`, jadi tetap menerima `{"detail": ...}`. Kalau handler ini mengganggu, silakan disesuaikan.
 - Tempat include router API sudah ditandai `# BE: include router API di sini (auth, profile, packages, files, claims, stats)`.
 - Router halaman memakai path `/masuk`, `/daftar`, `/brankas`, `/unboxing/baru`, `/paket/{id}`, `/paket/{id}/klaim`, `/profil`, `/statistik`, `/toko`, `/toko/klaim/{id}`, `/tidak-ditemukan`. Jangan sampai bentrok dengan path API.
+
+
+## Assignment 2: kontrak aktif dan kebutuhan log admin
+
+Frontend mengikuti **docs/api-contract.md**, bagian “Assignment 2: permintaan akses data”. Tidak ada usulan endpoint pembeli tambahan. ID permintaan integer; pembuatan memakai username dan cakupan; persetujuan memakai valid_days; kode akses dapat diambil ulang pemilik; penebusan memakai access_code; akses terbuka ditentukan oleh status disetujui dan redeemed. Error ditampilkan dari detail server apa adanya.
+
+### Kebutuhan backend berikutnya (belum diimplementasikan)
+
+- Role `admin` untuk pihak yang memeriksa lalu lintas berbagi data, dengan otorisasi terpisah dari pembeli/toko. Jangan memberikan akses plaintext atau material kunci kepada admin.
+- `GET /admin/access-requests`: daftar semua permintaan dengan metadata peserta, cakupan, status, waktu keputusan, masa berlaku, dan status penebusan. Usulan respons `{items: [AccessRequest]}` mengikuti objek permintaan kontrak aktif, dengan pagination bila diperlukan.
+- `GET /admin/access-requests/{id}/events`: usulan respons `{items: [AccessEvent]}`, urut waktu. Setiap event memiliki bentuk berikut:
+
+```json
+{
+  "at": "2026-11-30T10:05:40.121+07:00",
+  "phase": "Generate K",
+  "actor": "server",
+  "op": "generate_key",
+  "message": "Kunci berbagi dibuat · AES-256",
+  "detail": {"alg": "AES-256", "fingerprint": "sha256 fingerprint saja"},
+  "duration_ms": 0.4,
+  "result": null
+}
+```
+
+Fase: `Request`, `Approve`, `Generate K`, `Encrypt`, `Kirim (WA)`, `Decrypt`, `Open`. `result` boleh null atau penanda hasil (misalnya `match`, `ok`, `invalid`). Durasi null jika tidak tersedia. `at` adalah waktu kejadian sebenarnya; FE tidak akan mengarang waktu penebusan/pencabutan yang tidak disediakan API.
+
+`detail` **hanya metadata tidak rahasia**, misalnya algoritma, fingerprint, jumlah/ukuran item. Jangan sertakan nilai kunci berbagi, private key, password, plaintext profil/dokumen, atau access_code. Event/daftar admin juga tidak boleh membocorkan metadata kepada peran lain. Pengiriman WA/email terjadi di luar aplikasi, sehingga event kirim hanya dapat menunjukkan ekspor/aksi yang benar-benar diamati server.
+
+Saat ini komponen `components/access_log.html` + `js/access-log.js` memakai timeline ringkasan dari respons permintaan. Keduanya dapat digunakan ulang pada halaman admin ketika role dan endpoint tersedia. FE tidak membuat role admin dan tidak memanggil endpoint admin/event yang belum tersedia.
+
+### Batas metadata yang tersedia
+
+API permintaan tidak menyediakan timestamp penebusan/pencabutan, fingerprint kunci berbagi, atau durasi operasi kripto. Timeline saat ini menandai waktu yang tidak diketahui dengan “–” dan tidak menampilkan durasi. Fingerprint peminta diperoleh secara resmi melalui respons approve/code dan ditampilkan pada dialog kode akses.
+
+### Catatan integrasi backend
+
+Hasil pengujian integrasi dan hambatan yang benar-benar ditemukan dicatat di FE-NOTES.md. Tidak ada perubahan backend yang dilakukan frontend.

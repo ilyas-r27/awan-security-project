@@ -1,0 +1,87 @@
+{
+  "id": "expired",
+  "title": "Akses kedaluwarsa",
+  "steps": [
+    {
+      "offset_ms": 0,
+      "phase": "Request",
+      "actor": "A",
+      "op": "request_access",
+      "message": "budi meminta profil, foto KTP, dan dokumen milik dzaky",
+      "detail": {},
+      "duration_ms": null,
+      "result": null
+    },
+    {
+      "offset_ms": 650,
+      "phase": "Approve",
+      "actor": "B",
+      "op": "approve",
+      "message": "Pemilik menyetujui akses selama 7 hari",
+      "detail": {},
+      "duration_ms": null,
+      "result": null
+    },
+    {
+      "offset_ms": 900,
+      "phase": "Generate K",
+      "actor": "server",
+      "op": "generate_key",
+      "message": "Kunci berbagi dibuat · AES-256",
+      "detail": {},
+      "duration_ms": 0.4,
+      "result": null
+    },
+    {
+      "offset_ms": 1050,
+      "phase": "Generate K",
+      "actor": "server",
+      "op": "store_key",
+      "message": "Kunci berbagi disimpan terbungkus AES-256-GCM",
+      "detail": {},
+      "duration_ms": 0.3,
+      "result": null
+    },
+    {
+      "offset_ms": 1300,
+      "phase": "Encrypt",
+      "actor": "server",
+      "op": "encrypt_data",
+      "message": "Snapshot data dienkripsi dengan kunci berbagi AES-256",
+      "detail": {},
+      "duration_ms": 38,
+      "result": null
+    },
+    {
+      "offset_ms": 1500,
+      "phase": "Encrypt",
+      "actor": "server",
+      "op": "encrypt_key",
+      "message": "Kode akses dibungkus untuk peminta · RSA-2048 OAEP-SHA256",
+      "detail": {},
+      "duration_ms": 2.1,
+      "result": null
+    },
+    {
+      "offset_ms": 1750,
+      "phase": "Kirim (WA)",
+      "actor": "-",
+      "op": "out_of_band",
+      "message": "Menunggu peminta menempel kode akses dari WA atau email",
+      "detail": {},
+      "duration_ms": null,
+      "result": null,
+      "wait": true
+    },
+    {
+      "offset_ms": 2050,
+      "phase": "Decrypt",
+      "actor": "server",
+      "op": "expire",
+      "message": "Akses sudah kedaluwarsa",
+      "detail": {},
+      "duration_ms": null,
+      "result": "invalid"
+    }
+  ]
+}

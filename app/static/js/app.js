@@ -186,6 +186,8 @@
     return me;
   }
   function fillMe(me) {
+    if (me.role === "buyer") refreshAccessCount();
+    else document.querySelectorAll('.rail-item[href="/akses"]').forEach(function (el) { el.hidden = true; });
     document.querySelectorAll('[data-me="username"]').forEach(function (e) { e.textContent = me.username; });
     document.querySelectorAll('[data-me="store_name"]').forEach(function (e) { e.textContent = me.store_name || me.username; });
     document.querySelectorAll('[data-me="initials"]').forEach(function (e) { e.textContent = initials(me.store_name || me.username); });
@@ -212,6 +214,18 @@
       }
       icons();
     });
+  }
+
+  async function refreshAccessCount() {
+    if (!document.querySelector("[data-access-count]")) return;
+    try {
+      var incoming = await window.api.get("/access-requests?box=incoming");
+      var count = incoming.items.filter(function (r) { return r.status === "menunggu"; }).length;
+      document.querySelectorAll("[data-access-count]").forEach(function (el) {
+        el.textContent = count; el.hidden = count === 0;
+        el.closest("a").setAttribute("aria-label", "Akses data · " + count + " permintaan menunggu");
+      });
+    } catch (e) { /* Menu tetap berfungsi saat endpoint Assignment 2 belum dipasang. */ }
   }
 
   // ---------- menu akun ----------
@@ -269,7 +283,7 @@
     badge: badge, thumb: thumb, fileKind: fileKind, fileIcon: fileIcon, fileRow: fileRow, emptyState: emptyState,
     toast: toast, toastNext: toastNext, confirm: confirmDialog,
     setBusy: setBusy, fieldError: fieldError, clearErrors: clearErrors, formAlert: formAlert,
-    notFound: notFound, guard: guard, page: page,
+    notFound: notFound, guard: guard, page: page, refreshAccessCount: refreshAccessCount,
     get me() { return meCache; }
   };
 })();

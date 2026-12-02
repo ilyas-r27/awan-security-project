@@ -1,0 +1,22 @@
+{% extends "layouts/buyer.html" %}
+{% from "components/skeleton.html" import skeleton %}
+{% block title %}Detail akses{% endblock %}
+{% block content %}
+<div id="access-detail" data-request-id="{{ request_id }}" data-view="{{ 'data' if data_view else 'summary' }}">
+<a class="back-link" href="/akses">Kembali ke permintaan</a>
+<div class="page-head"><h1 class="page-title">Request #{{ request_id }}</h1><span id="detail-status"></span></div>
+<div class="access-tabs" role="tablist" aria-label="Detail permintaan">
+<button class="btn is-active" id="tab-summary" role="tab" data-tab="summary" aria-selected="true" aria-controls="summary">Ringkasan</button>
+<button class="btn" id="tab-log" role="tab" data-tab="log" tabindex="-1" aria-selected="false" aria-controls="log-panel">Log</button>
+<button class="btn" id="tab-data" role="tab" data-tab="data" tabindex="-1" aria-selected="false" aria-controls="shared-viewer" disabled>Data bersama</button>
+</div>
+<section id="summary" role="tabpanel" aria-labelledby="tab-summary" class="panel"><div class="panel-body">{{ skeleton("text") }}</div></section>
+<section id="log-panel" role="tabpanel" aria-labelledby="tab-log" hidden>
+<div class="scenario-controls" id="scenario-controls" hidden><label for="scenario">Skenario</label><select class="select" id="scenario"><option value="happy-path">Normal: berhasil</option><option value="wrong-code">Kode akses salah</option><option value="revoked">Dicabut setelah terbuka</option><option value="expired">Akses kedaluwarsa</option></select><label class="row"><input type="checkbox" id="scenario-fast">Cepat (×4)</label><button class="btn btn-primary" id="scenario-play">Jalankan</button><button class="btn" id="scenario-reset">Ulangi</button><span class="desc">Simulasi terpisah dari akses sebenarnya.</span></div>
+{% include "components/access_log.html" %}
+<div id="manual-step" class="manual-step" hidden><h3>Langkah manual</h3><p class="desc">Pemilik mengirim kode melalui WhatsApp atau email. Kode contoh sudah disiapkan untuk simulasi ini.</p><label for="scenario-code">Kode akses contoh</label><textarea class="textarea access-code" id="scenario-code" rows="3" spellcheck="false" autocomplete="off"></textarea><button class="btn btn-primary btn-lg" id="scenario-redeem">Buka akses</button></div>
+</section>
+<section id="shared-viewer" role="tabpanel" aria-labelledby="tab-data" hidden></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/access-ui.js" defer></script><script src="/static/js/access-log.js" defer></script><script src="/static/js/scenario-player.js" defer></script><script src="/static/js/pages/akses_detail.js" defer></script>{% endblock %}

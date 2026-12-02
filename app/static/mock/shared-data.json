@@ -1,0 +1,37 @@
+{
+  "request_id": 1,
+  "owner": {
+    "id": 1,
+    "username": "dzaky"
+  },
+  "expires_at": null,
+  "profile": {
+    "full_name": "Dzaky Contoh",
+    "nik": "3578000011112222",
+    "birth_date": "2004-05-12",
+    "gender": "Laki-laki",
+    "nationality": "WNI",
+    "marital_status": "Belum kawin",
+    "address": "Jl. Contoh No. 12, Surabaya",
+    "phone": "081200001111",
+    "bank_account": "BCA 0000111122",
+    "religion": null,
+    "health_notes": null
+  },
+  "files": [
+    {
+      "id": 7,
+      "category": "id_card",
+      "name": "ktp-contoh.png",
+      "mime_type": "image/png",
+      "size_bytes": 1234
+    },
+    {
+      "id": 13,
+      "category": "document",
+      "name": "slip-gaji-contoh.pdf",
+      "mime_type": "application/pdf",
+      "size_bytes": 5678
+    }
+  ]
+}

@@ -119,14 +119,17 @@
     return res.json();
   }
 
-  function save() { ssSet(STATE_KEY, JSON.stringify(state)); }
+  function save() {
+    // Data pengguna lain hanya berada di viewer, tidak di sessionStorage.
+    ssSet(STATE_KEY, JSON.stringify(state, function (key, value) { return key === "sharedData" ? undefined : value; }));
+  }
 
   async function db() {
     if (state) return state;
     var raw = ssGet(STATE_KEY);
     if (raw) { try { state = JSON.parse(raw); } catch (e) { state = null; } }
     if (!state) {
-      var names = ["auth-me", "auth-me-store", "profile", "packages", "package-3", "files", "stats", "stores", "claims", "claim-5"];
+      var names = ["auth-me", "auth-me-store", "profile", "packages", "package-3", "files", "stats", "stores", "claims", "claim-5", "access-requests"];
       var all = await Promise.all(names.map(loadJson));
       var j = {}; names.forEach(function (n, i) { j[n] = all[i]; });
       var claimDetails = { 5: j["claim-5"] };
@@ -160,8 +163,37 @@
         stores: j.stores,
         claims: j.claims.items,
         claimDetails: claimDetails,
+        accessVersion: 3,
+        accessRequests: j["access-requests"].items,
+        accessFingerprints: {},
         nextId: 100
       };
+    }
+    // Migrasi hanya data akses versi lama; fitur Assignment 1 tetap dipertahankan.
+    if (state.accessVersion !== 3) {
+      state.accessRequests = (await loadJson("access-requests")).items;
+      state.accessVersion = 3; state.accessFingerprints = {};
+      delete state.accessCodes; delete state.accessSeededAt;
+      delete state.users; delete state.accessBlobs; delete state.accessEvents; delete state.sharedData;
+    }
+    if (!state.accessSeededAt) {
+      // Masa berlaku seed relatif terhadap awal sesi supaya demo tidak kedaluwarsa karena tanggal fixture.
+      var started = Date.now();
+      state.accessRequests.forEach(function (r) {
+        r.created_at = new Date(started - (r.status === "kedaluwarsa" ? 8 * 86400000 : 120000)).toISOString();
+        if (r.decided_at) r.decided_at = r.created_at;
+        if (r.expires_at) r.expires_at = new Date(started + (r.status === "kedaluwarsa" ? -1 : 7) * 86400000).toISOString();
+      });
+      state.accessSeededAt = new Date(started).toISOString();
+    }
+    state.accessRequests.forEach(function (r) {
+      if (!state.accessFingerprints[r.requester.id]) state.accessFingerprints[r.requester.id] = fingerprint();
+      expire(r);
+    });
+    var as = params.get("as");
+    if (as) {
+      var selected = mockBuyers.find(function (u) { return u.username === as; });
+      if (selected) { state.me.buyer = Object.assign({}, selected, {role: "buyer", store_name: null}); state.role = "buyer"; state.session = "in"; }
     }
     var role = params.get("role");
     if (role === "store" || role === "buyer") { state.role = role; state.session = "in"; }
@@ -194,7 +226,111 @@
   function err(status, detail) { return { status: status, body: { detail: detail } }; }
   function ok(body, status) { return { status: status || 200, body: clone(body) }; }
 
+  function fingerprint() {
+    // Fingerprint contoh, bukan material kunci.
+    return Array.from({length: 32}, function () { return Math.floor(Math.random() * 256).toString(16).padStart(2, "0"); }).join(":");
+  }
+  var mockBuyers = [{id: 1, username: "dzaky"}, {id: 2, username: "budi"}, {id: 3, username: "citra"}, {id: 4, username: "ari"}, {id: 5, username: "bisma"}];
+  function makeAccessCode(r) {
+    // Pseudorandom ciphertext demo dari metadata publik; stabil tanpa menyimpan kode di storage.
+    // Ini bukan enkripsi dan tidak pernah membuat material kunci.
+    var seed = 2166136261;
+    var metadata = [r.id, r.created_at, r.decided_at, state.accessFingerprints[r.requester.id]].join(":");
+    for (var i = 0; i < metadata.length; i++) seed = Math.imul(seed ^ metadata.charCodeAt(i), 16777619);
+    return btoa(Array.from({length:256}, function () {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return String.fromCharCode(seed & 255);
+    }).join(""));
+  }
+  function expire(r) {
+    if (r && r.status === "disetujui" && r.expires_at && new Date(r.expires_at) <= new Date()) {
+      r.status = "kedaluwarsa"; r.redeemed = false;
+    }
+    return r;
+  }
+  function accessRequest(id) { return expire(state.accessRequests.find(function (r) { return r.id === +id; })); }
+  function participant(r) { return r && state.role === "buyer" && (r.owner.id === me().id || r.requester.id === me().id); }
+  function requireActive(r) {
+    if (r.status === "kedaluwarsa") return err(400, "Akses sudah kedaluwarsa");
+    if (r.status === "dicabut") return err(400, "Akses sudah dicabut pemilik");
+    if (r.status !== "disetujui") return err(400, "Permintaan belum disetujui");
+    return null;
+  }
+  function codeOut(r) {
+    return {access_code: makeAccessCode(r), code_algorithm: "RSA-2048 OAEP-SHA256", requester_fingerprint: state.accessFingerprints[r.requester.id]};
+  }
+  async function sharedData(r) {
+    var data = await loadJson("shared-data");
+    data.request_id = r.id; data.owner = clone(r.owner); data.expires_at = r.expires_at;
+    data.profile = r.scope.profile ? data.profile : null;
+    data.files = data.files.filter(function (f) { return f.category === "id_card" ? r.scope.id_card : f.category === "document" && r.scope.documents; });
+    return data;
+  }
+
   var routes = [
+    ["GET", /^\/access-requests$/, function (m, body, q) {
+      var box = q.get("box") || "incoming";
+      if (!["incoming", "outgoing"].includes(box)) return err(400, "Input tidak valid: box");
+      return ok({items: state.accessRequests.map(expire).filter(function (r) { return box === "incoming" ? r.owner.id === me().id : r.requester.id === me().id; }).slice().sort(function (a, b) { return b.id - a.id; })});
+    }],
+    ["POST", /^\/access-requests$/, function (m, body) {
+      var scope = Object.assign({profile: false, id_card: false, documents: false}, body && body.scope);
+      if (![scope.profile, scope.id_card, scope.documents].some(Boolean)) return err(400, "Pilih minimal satu data yang diminta");
+      var username = String(body && body.username || "").trim().toLowerCase();
+      var owner = mockBuyers.find(function (u) { return u.username.toLowerCase() === username; });
+      if (!owner) return err(404, "Pembeli tidak ditemukan");
+      if (owner.id === me().id) return err(400, "Tidak bisa meminta data sendiri");
+      if (state.accessRequests.map(expire).some(function (r) { return r.owner.id === owner.id && r.requester.id === me().id && ["menunggu", "disetujui"].includes(r.status); })) return err(400, "Masih ada permintaan yang menunggu atau aktif ke pembeli ini");
+      var r = {id: newId(), requester: {id: me().id, username: me().username}, owner: clone(owner), scope: {profile: !!scope.profile, id_card: !!scope.id_card, documents: !!scope.documents}, status: "menunggu", created_at: nowIso(), decided_at: null, expires_at: null, redeemed: false};
+      state.accessFingerprints[r.requester.id] = state.accessFingerprints[r.requester.id] || fingerprint();
+      state.accessRequests.push(r); return ok(r, 201);
+    }],
+    ["GET", /^\/access-requests\/(\d+)$/, function (m) {
+      var r = accessRequest(m[1]); return participant(r) ? ok(r) : err(404, "Permintaan tidak ditemukan");
+    }],
+    ["GET", /^\/access-requests\/(\d+)\/code$/, function (m) {
+      var r = accessRequest(m[1]);
+      if (!participant(r) || r.owner.id !== me().id) return err(404, "Permintaan tidak ditemukan");
+      return requireActive(r) || ok(Object.assign({request_id: r.id, expires_at: r.expires_at}, codeOut(r)));
+    }],
+    ["POST", /^\/access-requests\/(\d+)\/(approve|reject|revoke|redeem)$/, function (m, body) {
+      var r = accessRequest(m[1]), action = m[2];
+      if (!participant(r) || (action === "redeem" ? r.requester.id : r.owner.id) !== me().id) return err(404, "Permintaan tidak ditemukan");
+      if (["approve", "reject"].includes(action) && r.status !== "menunggu") return err(400, "Permintaan ini sudah diproses");
+      if (action === "approve") {
+        var days = body && body.valid_days != null ? body.valid_days : 7;
+        if (!Number.isInteger(days) || days < 1 || days > 30) return err(400, "Input tidak valid: valid_days");
+        r.status = "disetujui"; r.decided_at = nowIso(); r.expires_at = new Date(Date.now() + days * 86400000).toISOString();
+        return ok(Object.assign({}, r, codeOut(r)));
+      }
+      if (action === "redeem") {
+        var failure = requireActive(r); if (failure) return failure;
+        var code = String(body && body.access_code || "").replace(/\s/g, "");
+        if (code !== makeAccessCode(r)) return err(400, "Kode akses tidak valid");
+        r.redeemed = true;
+      } else if (action === "reject") {
+        r.status = "ditolak"; r.decided_at = nowIso();
+      } else {
+        if (r.status !== "disetujui") return err(400, "Hanya akses yang sudah disetujui yang bisa dicabut");
+        r.status = "dicabut"; r.redeemed = false;
+      }
+      return ok(r);
+    }],
+    ["GET", /^\/access-requests\/(\d+)\/data$/, async function (m) {
+      var r = accessRequest(m[1]);
+      if (!participant(r) || r.requester.id !== me().id) return err(404, "Permintaan tidak ditemukan");
+      return requireActive(r) || (!r.redeemed ? err(400, "Tempelkan kode akses dari pemilik terlebih dahulu") : ok(await sharedData(r)));
+    }],
+    ["GET", /^\/access-requests\/(\d+)\/files\/(\d+)\/download$/, async function (m, body, q) {
+      var r = accessRequest(m[1]), alg = q.get("alg") || "aes";
+      if (!participant(r) || r.requester.id !== me().id) return err(404, "Permintaan tidak ditemukan");
+      var failure = requireActive(r); if (failure) return failure;
+      if (!r.redeemed) return err(400, "Tempelkan kode akses dari pemilik terlebih dahulu");
+      if (!["aes", "rc4", "des"].includes(alg)) return err(400, "Algoritma harus aes, rc4, atau des");
+      var data = await sharedData(r), file = data.files.find(function (f) { return f.id === +m[2]; });
+      if (!file) return err(404, "File tidak ditemukan");
+      return {status: 200, body: await (await fetch(mockFileUrl(file))).blob()};
+    }],
     ["GET", /^\/auth\/me$/, function () {
       return state.session === "in" ? ok(me()) : err(401, "Belum masuk");
     }],
@@ -202,7 +338,10 @@
       if (!body || !body.username || !body.password) return err(400, "Isi username dan password dulu.");
       if (body.password === "salah") return err(401, "Username atau password salah.");
       state.role = /elektra|toko/i.test(body.username) ? "store" : "buyer";
-      if (state.role === "buyer") state.me.buyer.username = body.username;
+      if (state.role === "buyer") {
+        var user = mockBuyers.find(function (u) { return u.username === body.username; });
+        state.me.buyer = {id: user ? user.id : 1, username: body.username, role: "buyer", store_name: null};
+      }
       state.session = "in";
       return ok(me());
     }],
@@ -331,7 +470,9 @@
       var r = routes[i];
       var m = r[0] === method && url.pathname.match(r[1]);
       if (m) {
-        var out = r[2](m, clone(body), url.searchParams);
+        if (url.pathname.startsWith("/access-requests") && state.session === "in" && state.role !== "buyer") return finish(403, {detail: "Akses tidak diizinkan"}, url.pathname, ropts);
+        if (state.session !== "in" && !/^\/auth\//.test(url.pathname)) return finish(401, {detail: "Belum masuk"}, url.pathname, ropts);
+        var out = await r[2](m, clone(body), url.searchParams);
         save();
         return finish(out.status, out.body, url.pathname, ropts);
       }
@@ -380,6 +521,19 @@
     return "/static/mock/docs/invoice-elektra.pdf";
   }
 
+  async function sharedFile(requestId, file, alg) {
+    var path = "/access-requests/" + encodeURIComponent(requestId) + "/files/" + encodeURIComponent(file.id) + "/download?alg=" + encodeURIComponent(alg || "aes");
+    if (MOCK) return URL.createObjectURL(await mockRequest("GET", path));
+    var response;
+    try { response = await fetch(path, {credentials: "same-origin"}); }
+    catch (e) { throw new ApiError(0, "Tidak bisa memuat file bersama."); }
+    if (!response.ok) {
+      var body = null; try { body = await response.json(); } catch (e) { /* pesan default */ }
+      finish(response.status, body, path);
+    }
+    return URL.createObjectURL(await response.blob());
+  }
+
   // ---------- antarmuka publik ----------
   function request(method, path, body, opts) {
     return MOCK ? mockRequest(method, path, body, opts) : realRequest(method, path, body, opts);
@@ -388,6 +542,7 @@
   window.ApiError = ApiError;
   window.api = {
     mock: MOCK,
+    sharedFile: sharedFile,
     get: function (path, opts) { return request("GET", path, undefined, opts); },
     post: function (path, body) { return request("POST", path, body === undefined ? {} : body); },
     put: function (path, body) { return request("PUT", path, body); },
@@ -403,6 +558,6 @@
       return "/files/" + file.id + "/download?alg=" + (alg || "aes");
     },
     disableMock: function () { lsSet("awanMock", null); ssSet("awanMockState", null); },
-    resetMock: function () { ssSet("awanMockState", null); }
+    resetMock: function () { state = null; ssSet("awanMockState", null); }
   };
 })();

@@ -315,3 +315,83 @@ def test_unduh_sertifikat_cer(owner):
     assert cert.subject.native["common_name"] == owner.user.username
     assert cert.self_signed == "maybe"
     assert me(owner) == owner.user.id
+
+
+# --- Logika sendiri vs. verifikator pihak ketiga ---
+
+def _pyhanko_sign(data: bytes, key, cert_der: bytes) -> bytes:
+    """Tanda tangan buatan library lain (pyHanko), hanya untuk menguji interoperabilitas di test."""
+    from io import BytesIO
+
+    from asn1crypto import keys as asn1_keys
+    from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
+    from pyhanko.sign import fields, signers
+    from pyhanko_certvalidator.registry import SimpleCertificateStore
+
+    cert = asn1_x509.Certificate.load(cert_der)
+    signer = signers.SimpleSigner(signing_cert=cert,
+                                  signing_key=asn1_keys.PrivateKeyInfo.load(key.export_key("DER", pkcs=8)),
+                                  cert_registry=SimpleCertificateStore.from_certs([cert]))
+    meta = signers.PdfSignatureMetadata(field_name="Luar", subfilter=fields.SigSeedSubFilter.PADES,
+                                        md_algorithm="sha256")
+    return signers.sign_pdf(IncrementalPdfFileWriter(BytesIO(data)), meta, signer=signer).getvalue()
+
+
+def test_tanda_tangan_kita_diterima_verifikator_pihak_ketiga(owner, signed_pdf):
+    """Pengganti Adobe di test: validator pyHanko membaca tanda tangan buatan kita sebagai PAdES sah."""
+    from io import BytesIO
+
+    from pyhanko.sign.validation import validate_pdf_signature
+    from pyhanko.sign.validation.status import SignatureCoverageLevel
+    from pyhanko_certvalidator import ValidationContext
+
+    _, body = signed_pdf
+    data = download(owner, body["id"])
+    cert = asn1_x509.Certificate.load(owner.get("/signatures/certificate.cer").content)
+    sig = PdfFileReader(BytesIO(data)).embedded_signatures[0]
+    st = validate_pdf_signature(sig, ValidationContext(trust_roots=[cert], allow_fetching=False))
+    assert st.intact and st.valid and st.trusted and st.bottom_line
+    assert st.coverage == SignatureCoverageLevel.ENTIRE_FILE
+    assert st.signing_cert.subject.native["common_name"] == owner.user.username
+
+
+def test_verifikasi_kita_membaca_tanda_tangan_pihak_ketiga(owner):
+    key = RSA.generate(2048)
+    data = _pyhanko_sign(real_pdf(), key, pdfsign.make_certificate(key, "notaris"))
+    v = verify_raw(owner, data).json()
+    assert v["signed"] is True and v["signatures"][0]["intact"] is True
+    assert v["signer"]["common_name"] == "notaris" and v["valid"] is False  # utuh, tapi bukan user Awan
+
+
+def test_byterange_dimanipulasi_tidak_valid(owner, signed_pdf):
+    """Celah ByteRange digeser supaya sebagian isi PDF tidak ikut di-hash."""
+    _, body = signed_pdf
+    data = download(owner, body["id"])
+    i = data.index(b"/ByteRange [0 ")
+    j = data.index(b"]", i) + 1
+    a, b, c = (int(x) for x in data[i + len(b"/ByteRange [0 "):j - 1].split())
+    fake = f"/ByteRange [0 {a - 50} {b} {c}]".encode().ljust(j - i)
+    v = verify_raw(owner, data[:i] + fake + data[j:]).json()
+    assert v["valid"] is False and v["signatures"][0]["intact"] is False
+
+
+def test_tanda_tangan_dipindah_ke_pdf_lain_tidak_valid(owner, signed_pdf):
+    _, body = signed_pdf
+    asli = download(owner, body["id"])
+    lain = owner.post("/files", data={"category": "document"},
+                      files={"file": ("lain.pdf", real_pdf("Dokumen lain"), "application/pdf")}).json()
+    target = download(owner, lain["id"])
+    s1, e1 = asli.index(b"/Contents <") + 10, asli.index(b">", asli.index(b"/Contents <")) + 1
+    s2, e2 = target.index(b"/Contents <") + 10, target.index(b">", target.index(b"/Contents <")) + 1
+    swapped = target[:s2] + asli[s1:e1] + target[e2:]
+    assert verify_raw(owner, swapped).json()["valid"] is False
+
+
+def test_logika_tanda_tangan_tidak_memakai_signer_validator_library():
+    """Aturan tugas: library hanya untuk baca/tulis PDF, hash, dan RSA. Sign/verify ditulis sendiri."""
+    import inspect
+
+    src = inspect.getsource(pdfsign)
+    for forbidden in ("pyhanko.sign.signers", "pyhanko.sign.validation", "validate_pdf_signature",
+                      "sign_pdf(writer", "pyhanko_certvalidator"):
+        assert forbidden not in src
